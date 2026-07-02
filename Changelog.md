@@ -6,30 +6,30 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ## [Unreleased]
 
-### Added
-- `DFNavigationBar` modifier overload accepting both leading and trailing content builders
-- `DFTabItem.badge` property supporting `.count(Int)`, `.dot` variants
-- `DFSidebarItem.badge` property supporting `.count(Int)`, `.dot`, `.text(String)` variants
-- `DFTooltip` `placement` parameter with `DFTooltipPlacement` enum
-
-### Fixed
-- `DFCard` press animation not suppressing when `accessibilityReduceMotion` is enabled
-- `DFProgressBar` `.circular` style not centering correctly in HStack layouts
-- `DFSkeleton` shimmer gradient producing visual artifacts on ProMotion displays at 120 Hz
+<!-- Nothing yet. -->
 
 ---
 
 ## [1.1.2] — 2026-07-02
 
-This patch rounds out the text input story with a proper multiline field and fills a gap in the type scale that kept showing up in real-world layouts.
+This patch rounds out the text input story with a proper multiline field, fills a gap in the type scale, and ships a handful of navigation and accessibility improvements that had been accumulating.
 
 ### Added
 - **`DFTextArea`** — multiline text input styled to match `DFTextField` end-to-end: same label, placeholder, focus border, validation state, and disabled appearance. `minLines` / `maxLines` bounds the visible height and the editor scrolls when content overflows. Closes the last gap in the forms input set.
 - **`DFTextScale.labelLarge`** — new scale step between `.headline` and `.label`, rendered as `.callout` semibold. Use it for card section headers, list item titles, and any spot where `.headline` feels too heavy but `.label` doesn't carry enough weight.
+- **`DFNavigationBar` leading + trailing overload** — modifier now accepts both a leading and a trailing content builder in a single call.
+- **`DFTabItem.badge`** — supports `.count(Int)` and `.dot` variants for surfacing unread counts and presence indicators on tab items.
+- **`DFSidebarItem.badge`** — supports `.count(Int)`, `.dot`, and `.text(String)` variants.
+- **`DFTooltip` `placement` parameter** — accepts a `DFTooltipPlacement` value (`.top`, `.bottom`, `.leading`, `.trailing`) to control which side the bubble extends from.
 
 ### Changed
 - **`DFTypographyTokens`** — `labelLarge` token added with a matching default value so the new scale step is available wherever token access is used.
 - **CLAUDE.md component reference** — `DFTextArea` added to the Text Fields section with its full call-site signature and available parameters.
+
+### Fixed
+- **`DFCard`** — press animation now suppresses correctly when `accessibilityReduceMotion` is enabled.
+- **`DFProgressBar`** — `.circular` style centers properly in `HStack` layouts.
+- **`DFSkeleton`** — shimmer gradient no longer produces visual artifacts on ProMotion displays at 120 Hz.
 
 ---
 
