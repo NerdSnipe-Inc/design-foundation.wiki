@@ -10,7 +10,7 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ---
 
-## [1.1.2] — 2026-07-02
+## [1.1.2]
 
 This patch rounds out the text input story with a proper multiline field, fills a gap in the type scale, and ships a handful of navigation and accessibility improvements that had been accumulating.
 
@@ -33,7 +33,7 @@ This patch rounds out the text input story with a proper multiline field, fills 
 
 ---
 
-## [1.1.1] — 2026-06-15
+## [1.1.1]
 
 This release ships the forms and data grid systems, closes the gap on table selection, and adds comprehensive AI agent context files so large-language-model tools can generate idiomatic DesignFoundation code without extra prompting.
 
@@ -61,7 +61,7 @@ This release ships the forms and data grid systems, closes the gap on table sele
 
 ---
 
-## [1.0.3] — 2026-04-22
+## [1.0.3]
 
 ### Added
 - Semantic text styles on `DFText`: `.display`, `.title`, `.headline`, `.body`, `.label`, `.caption`
@@ -76,7 +76,7 @@ This release ships the forms and data grid systems, closes the gap on table sele
 
 ---
 
-## [1.0.0] — 2026-03-01
+## [1.0.0]
 
 Initial public release.
 
@@ -107,7 +107,7 @@ Initial public release.
 
 ---
 
-## [0.6.0] — 2026-01-12
+## [0.6.0]
 
 Beta milestone: navigation components stabilized.
 
@@ -123,7 +123,7 @@ Beta milestone: navigation components stabilized.
 
 ---
 
-## [0.5.0] — 2025-12-01
+## [0.5.0]
 
 Beta milestone: overlay and feedback components added.
 
@@ -134,7 +134,7 @@ Beta milestone: overlay and feedback components added.
 
 ---
 
-## [0.4.0] — 2025-10-18
+## [0.4.0]
 
 Beta milestone: list and data-display components added.
 
@@ -147,7 +147,7 @@ Beta milestone: list and data-display components added.
 
 ---
 
-## [0.3.0] — 2025-09-05
+## [0.3.0]
 
 Beta milestone: primitive components added.
 
@@ -160,7 +160,7 @@ Beta milestone: primitive components added.
 
 ---
 
-## [0.2.0] — 2025-08-01
+## [0.2.0]
 
 Beta milestone: layout component and all input controls added.
 
@@ -171,7 +171,7 @@ Beta milestone: layout component and all input controls added.
 
 ---
 
-## [0.1.0] — 2025-07-01
+## [0.1.0]
 
 Alpha release: theming system and `DFButton`.
 
