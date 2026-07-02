@@ -19,6 +19,20 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ---
 
+## [1.1.2] — 2026-07-02
+
+This patch rounds out the text input story with a proper multiline field and fills a gap in the type scale that kept showing up in real-world layouts.
+
+### Added
+- **`DFTextArea`** — multiline text input styled to match `DFTextField` end-to-end: same label, placeholder, focus border, validation state, and disabled appearance. `minLines` / `maxLines` bounds the visible height and the editor scrolls when content overflows. Closes the last gap in the forms input set.
+- **`DFTextScale.labelLarge`** — new scale step between `.headline` and `.label`, rendered as `.callout` semibold. Use it for card section headers, list item titles, and any spot where `.headline` feels too heavy but `.label` doesn't carry enough weight.
+
+### Changed
+- **`DFTypographyTokens`** — `labelLarge` token added with a matching default value so the new scale step is available wherever token access is used.
+- **CLAUDE.md component reference** — `DFTextArea` added to the Text Fields section with its full call-site signature and available parameters.
+
+---
+
 ## [1.1.1] — 2026-06-15
 
 This release ships the forms and data grid systems, closes the gap on table selection, and adds comprehensive AI agent context files so large-language-model tools can generate idiomatic DesignFoundation code without extra prompting.
