@@ -10,6 +10,19 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ---
 
+## [1.6.0]
+
+This release adds a themed popup engine and lets toasts appear anywhere on screen.
+
+### Added
+- **`.dfPopup(isPresented:)` / `.dfPopup(item:)`** — a themed popup engine with three kinds (`.center`, `.toast`, `.floater`), nine `DFPopupPosition` values, slide/scale/fade/none transitions, auto-dismiss, tap / outside-tap / drag-to-dismiss, and an optional dimmed backdrop. Configured through `DFPopupConfiguration` (with `.toast(...)` and `.floater(...)` presets), restyled through `DFPopupStyle` (`.dfPopupStyle(_:)`), and tunable per theme via `theme.components.popup` (`DFPopupTokens`). `DFPopupHost` is public for embedding the layer in custom containers. See [[Popups]].
+- **`DFToastMessage.position` / `DFToastQueue.show(...position:)`** — toasts can appear at any of the nine positions (default `.top`).
+
+### Changed
+- **`DFToastQueue` / `.dfToast()`** — now rendered by the popup engine. Source-compatible; toasts additionally support tap-to-dismiss and swipe-to-dismiss toward their edge.
+
+---
+
 ## [1.1.2]
 
 This patch rounds out the text input story with a proper multiline field, fills a gap in the type scale, and ships a handful of navigation and accessibility improvements that had been accumulating.

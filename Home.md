@@ -346,6 +346,8 @@ If your app needs production-ready auth flows (sign in, sign up, OTP, forgot pas
 | [[Cards]] | `DFCard` — padding, styles, composing with other components |
 | [[Overlays]] | `DFModal`, `DFSheet`, `DFPopover`, `DFTooltip` — presentation patterns, glass variants |
 | [[Alerts-and-Toasts]] | `DFAlert`, `DFToast`, `DFToastQueue` — queue management, styles, dismiss timing |
+| [[Popups]] | `.dfPopup` — center, toast, and floater popups, nine positions, transitions, positioned toasts, `DFPopupStyle` |
+| [[Advanced-Popups]] | Pro — `dfScrollPopup`, `dfPopupWindow`, `DFPopupCenter` priority queue, motion presets, haptics |
 | [[Loading-States]] | `DFSkeleton`, `DFProgressBar` — shapes, variants, skeleton screen composition |
 | [[Lists-and-Tables]] | `DFList`, `DFListRow`, `DFTable` — delete, reorder, multi-select, sort |
 | [[Data-Tables]] | `DFDataTable`, `DFDataGrid` — column API, selection, filtering, inline edit, paging |
