@@ -215,14 +215,14 @@ Toasts are **non-blocking** — they appear briefly and auto-dismiss. Use them f
 ```swift
 // ✅ From a SwiftUI action (always main thread)
 DFButton("Save") {
-    DFToastQueue.shared.show("Saved", style: .success)
+    DFToastQueue.shared.show(text: "Saved", severity: .success)
 }
 
 // ✅ From a background Task
 Task {
     await upload()
     Task { @MainActor in
-        DFToastQueue.shared.show("Upload complete", style: .success)
+        DFToastQueue.shared.show(text: "Upload complete", severity: .success)
     }
 }
 
@@ -230,7 +230,7 @@ Task {
 Task.detached {
     let count = await processQueue()
     await MainActor.run {
-        DFToastQueue.shared.show("\(count) items processed", style: .info)
+        DFToastQueue.shared.show(text: "\(count) items processed", severity: .info)
     }
 }
 ```
@@ -239,19 +239,22 @@ Task.detached {
 
 ```swift
 // Convenience — string + severity
-DFToastQueue.shared.show("Message", style: .success)
+DFToastQueue.shared.show(text: "Message", severity: .success)
 
 // Full configuration
-DFToastQueue.shared.show(DFToastMessage(
+DFToastQueue.shared.show(
     text: "File exported",
-    style: .success,
     icon: "arrow.up.doc.fill",      // optional SF Symbol
-    duration: 3.0,                   // seconds; default 2.5
-    action: DFToastAction(
-        label: "View",
-        action: { openExportFolder() }
-    )
-))
+    duration: 3.0,                   // seconds; default 3.0
+    severity: .success,
+    position: .top,                  // any of the nine DFPopupPosition values
+    title: "Done",                   // optional bold headline above the text
+    actionTitle: "View",             // shown only together with action
+    action: { openExportFolder() }   // runs on tap, then the toast dismisses
+)
+
+// The same thing as a value
+DFToastQueue.shared.show(DFToastMessage(text: "File exported", severity: .success))
 ```
 
 ### DFToastSeverity Visual Guide
@@ -264,10 +267,10 @@ DFToastQueue.shared.show(DFToastMessage(
 | `.warning` | Amber | Attention needed, but not an error |
 
 ```swift
-DFToastQueue.shared.show("Profile saved", style: .success)
-DFToastQueue.shared.show("Export failed — disk full", style: .error)
-DFToastQueue.shared.show("Syncing in background…", style: .info)
-DFToastQueue.shared.show("Storage almost full (92%)", style: .warning)
+DFToastQueue.shared.show(text: "Profile saved", severity: .success)
+DFToastQueue.shared.show(text: "Export failed — disk full", severity: .error)
+DFToastQueue.shared.show(text: "Syncing in background…", severity: .info)
+DFToastQueue.shared.show(text: "Storage almost full (92%)", severity: .warning)
 ```
 
 ### Root Modifier Setup
@@ -288,14 +291,14 @@ struct MyApp: App {
 
 ### Queue Behavior
 
-`DFToastQueue` manages a FIFO queue. Multiple toasts display sequentially — each for its full duration. To cancel pending toasts: `DFToastQueue.shared.cancelAll()`.
+`DFToastQueue` manages a FIFO queue. Multiple toasts display sequentially — each for its full duration. Toasts are drawn by the popup engine, and can be styled with `.dfToast(style:)`; see [[Popups]].
 
 ### Example 1 — Save Success
 
 ```swift
 DFButton("Save") {
     NoteStore.save(body)
-    DFToastQueue.shared.show("Note saved", style: .success)
+    DFToastQueue.shared.show(text: "Note saved", severity: .success)
 }
 ```
 
@@ -306,13 +309,13 @@ DFButton("Attach File", icon: "paperclip") {
     Task {
         do {
             try await UploadService.upload(url)
-            DFToastQueue.shared.show("File attached", style: .success)
+            DFToastQueue.shared.show(text: "File attached", severity: .success)
         } catch UploadError.fileTooLarge {
-            DFToastQueue.shared.show(DFToastMessage(
+            DFToastQueue.shared.show(
                 text: "File exceeds 25 MB limit",
-                style: .error,
-                icon: "exclamationmark.circle"
-            ))
+                icon: "exclamationmark.circle",
+                severity: .error
+            )
         }
     }
 }
@@ -329,18 +332,18 @@ struct ContactForm: View {
         DFButton("Submit", isLoading: isSubmitting) {
             guard !isSubmitting else { return }
             isSubmitting = true
-            DFToastQueue.shared.show("Submitting…", style: .info)
+            DFToastQueue.shared.show(text: "Submitting…", severity: .info)
 
             Task {
                 do {
                     try await FormAPI.submit(name: name)
-                    DFToastQueue.shared.show("Message sent!", style: .success)
+                    DFToastQueue.shared.show(text: "Message sent!", severity: .success)
                 } catch {
-                    DFToastQueue.shared.show(DFToastMessage(
+                    DFToastQueue.shared.show(
                         text: "Couldn't send — check your connection",
-                        style: .error,
-                        duration: 4.0
-                    ))
+                        duration: 4.0,
+                        severity: .error
+                    )
                 }
                 isSubmitting = false
             }
@@ -356,15 +359,15 @@ Task.detached(priority: .background) {
     do {
         let count = try await self.sync()
         await MainActor.run {
-            DFToastQueue.shared.show(DFToastMessage(
+            DFToastQueue.shared.show(
                 text: "\(count) items synced",
-                style: .success,
-                icon: "arrow.triangle.2.circlepath"
-            ))
+                icon: "arrow.triangle.2.circlepath",
+                severity: .success
+            )
         }
     } catch {
         await MainActor.run {
-            DFToastQueue.shared.show("Sync failed", style: .error)
+            DFToastQueue.shared.show(text: "Sync failed", severity: .error)
         }
     }
 }
@@ -375,29 +378,29 @@ Task.detached(priority: .background) {
 ```swift
 func archiveMessage(_ message: Message) {
     MessageStore.archive(message)
-    DFToastQueue.shared.show(DFToastMessage(
+    DFToastQueue.shared.show(
         text: "Archived",
-        style: .success,
         icon: "archivebox",
-        action: DFToastAction(label: "Undo") {
-            MessageStore.unarchive(message)
-        }
-    ))
+        severity: .success,
+        actionTitle: "Undo",
+        action: { MessageStore.unarchive(message) }
+    )
 }
 ```
 
-### Example 6 — Full DFToastMessage
+### Example 6 — Title, action and position
 
 ```swift
-DFToastQueue.shared.show(DFToastMessage(
+DFToastQueue.shared.show(
     text: "Report exported as PDF",
-    style: .success,
     icon: "doc.richtext",
     duration: 5.0,
-    action: DFToastAction(label: "Share") {
-        ShareSheet.present(exportedURL)
-    }
-))
+    severity: .success,
+    position: .bottom,
+    title: "Export complete",
+    actionTitle: "Share",
+    action: { ShareSheet.present(exportedURL) }
+)
 ```
 
 ---
@@ -520,7 +523,7 @@ Trigger a toast directly from an action closure — it runs on the main actor:
 ```swift
 DFAlertAction(title: "Delete", role: .destructive) {
     ProjectStore.delete(project)
-    DFToastQueue.shared.show("Project deleted", style: .success)
+    DFToastQueue.shared.show(text: "Project deleted", severity: .success)
 }
 ```
 
@@ -558,7 +561,7 @@ func confirmDelete(_ file: File) {
 ### DFToastQueue
 - Posts accessibility announcements automatically via `UIAccessibility.post`.
 - Keep toast text concise — VoiceOver reads the full `text` field.
-- `DFToastAction` labels are reachable as accessibility elements while the toast is visible. Use verb-noun labels: "Undo", "Open", "View".
+- The action button (`actionTitle`) is reachable as an accessibility element while the toast is visible. Use verb-noun labels: "Undo", "Open", "View".
 
 ### DFModal and DFSheet
 - Focus is trapped inside the overlay automatically.

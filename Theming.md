@@ -146,6 +146,7 @@ var body: some View {
 | Aurora | 4 | 10 | 16 | Slightly softer |
 | Copper | 3 | 6 | 10 | Tight and grounded |
 | Sage | 6 | 12 | 18 | Generous and relaxed |
+| Garnet | 4 | 6 | 8 | Tight and editorial |
 
 ---
 
@@ -299,6 +300,7 @@ ContentView().dfThemePreset(.sage)
 | Aurora | 10 | 6% | Vibrant violet | Soft lavender |
 | Copper | 6 | 12% | Terracotta | Warm amber |
 | Sage | 12 | 4% | Forest green | Mint green |
+| Garnet | 6 | 12% | Deep garnet red | Bright red |
 
 ---
 

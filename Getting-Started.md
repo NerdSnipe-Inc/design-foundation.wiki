@@ -30,7 +30,7 @@ The package is Swift 6 strict-concurrency-safe. All public types that cross conc
    ```
    https://github.com/NerdSnipe-Inc/design-foundation
    ```
-4. Set the dependency rule to **Up to Next Major Version**, starting from **1.0.0**.
+4. Set the dependency rule to **Up to Next Major Version**, starting from **1.7.0**.
 5. Click **Add Package**.
 6. In the target selection sheet, tick **DesignFoundation** next to your app target and click **Add Package**.
 
@@ -50,7 +50,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/NerdSnipe-Inc/design-foundation",
-            from: "1.0.0"
+            from: "1.7.0"
         ),
     ],
     targets: [
@@ -148,7 +148,7 @@ MyView().dfTheme(theme)
 
 ## Preset Reference
 
-Four presets ship in the box. Each one defines distinct color tokens, corner-radius tokens, and shadow tokens tuned to its visual personality.
+Five presets ship in the box. Each one defines distinct color tokens, corner-radius tokens, and shadow tokens tuned to its visual personality.
 
 ### `.slate` — Professional, neutral
 
@@ -189,6 +189,16 @@ ContentView().dfThemePreset(.sage)
 ```
 
 Fits well with: health, wellness, journaling, meditation, focus apps.
+
+### `.garnet` — Bold, editorial
+
+A saturated red palette (deep garnet `#C8102E` in light mode, brightened `#E8203E` in dark) on neutral grey surfaces, with a tight 6 pt medium radius. Confident and gallery-clean rather than warm or earthy.
+
+```swift
+ContentView().dfThemePreset(.garnet)
+```
+
+Fits well with: editorial and media apps, retail, brands that want a strong red accent without orange or brown undertones.
 
 ---
 

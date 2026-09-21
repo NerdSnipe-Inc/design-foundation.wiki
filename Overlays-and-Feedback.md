@@ -454,30 +454,29 @@ struct MyApp: App {
 ### Showing Toasts
 
 ```swift
-DFToastQueue.shared.show("Profile updated",  style: .success)
-DFToastQueue.shared.show("Upload failed",    style: .error)
-DFToastQueue.shared.show("Syncing…",         style: .info)
-DFToastQueue.shared.show("Low storage",      style: .warning)
+DFToastQueue.shared.show(text: "Profile updated", severity: .success)
+DFToastQueue.shared.show(text: "Upload failed", severity: .error)
+DFToastQueue.shared.show(text: "Syncing…", severity: .info)
+DFToastQueue.shared.show(text: "Low storage", severity: .warning)
 ```
 
 ### Data Types
 
 ```swift
 public enum DFToastSeverity: Sendable {
-    case success, error, info, warning, neutral
+    case info, success, warning, error
 }
 
 public struct DFToastMessage: Identifiable, Sendable {
-    public let id:        UUID
-    public let message:   String
-    public let severity:  DFToastSeverity
-    public let duration:  TimeInterval   // default 3.0 s; set to 0 for persistent
-    public let action:    DFToastAction? // optional tap action button
-}
-
-public struct DFToastAction: Sendable {
-    public let title:  String
-    public let action: @Sendable () -> Void
+    public let id:          UUID
+    public let text:        String
+    public let icon:        String?
+    public let duration:    TimeInterval   // default 3.0 s
+    public let severity:    DFToastSeverity
+    public let position:    DFPopupPosition // default .top
+    public let title:       String?         // optional bold headline
+    public let actionTitle: String?         // optional trailing action button
+    public let action:      (@MainActor @Sendable () -> Void)?
 }
 ```
 
@@ -485,23 +484,24 @@ public struct DFToastAction: Sendable {
 
 ```swift
 // Show with default 3-second duration
-DFToastQueue.shared.show("Saved",     style: .success)
+DFToastQueue.shared.show(text: "Saved", severity: .success)
 
 // Show with custom duration (seconds)
-DFToastQueue.shared.show("Indexing…", style: .info, duration: 10)
+DFToastQueue.shared.show(text: "Indexing…", duration: 10, severity: .info)
 
-// Persistent (does not auto-dismiss)
-DFToastQueue.shared.show("Offline mode active", style: .warning, duration: 0)
-
-// With tap action
+// With title and tap action (tapping runs the action, then dismisses the toast)
 DFToastQueue.shared.show(
-    "New message from Alex",
-    style: .info,
-    action: DFToastAction(title: "View") { navigateToMessages() }
+    text: "New message from Alex",
+    severity: .info,
+    title: "Messages",
+    actionTitle: "View",
+    action: { navigateToMessages() }
 )
 
-// Dismiss all queued toasts
-DFToastQueue.shared.dismissAll()
+// Dismiss one toast by id
+let toast = DFToastMessage(text: "Syncing…")
+DFToastQueue.shared.show(toast)
+DFToastQueue.shared.dismiss(id: toast.id)
 ```
 
 ### Examples
@@ -512,12 +512,13 @@ DFToastQueue.shared.dismissAll()
 func uploadPhoto(_ photo: Photo) async {
     do {
         try await api.upload(photo)
-        DFToastQueue.shared.show("Photo uploaded", style: .success)
+        DFToastQueue.shared.show(text: "Photo uploaded", severity: .success)
     } catch {
         DFToastQueue.shared.show(
-            "Upload failed",
-            style: .error,
-            action: DFToastAction(title: "Retry") { Task { await uploadPhoto(photo) } }
+            text: "Upload failed",
+            severity: .error,
+            actionTitle: "Retry",
+            action: { Task { await uploadPhoto(photo) } }
         )
     }
 }
@@ -528,7 +529,7 @@ func uploadPhoto(_ photo: Photo) async {
 ```swift
 DFButton("Copy Link") {
     UIPasteboard.general.url = shareURL
-    DFToastQueue.shared.show("Link copied", style: .success, duration: 2)
+    DFToastQueue.shared.show(text: "Link copied", duration: 2, severity: .success)
 }
 .dfButtonStyle(.tinted)
 ```
@@ -538,10 +539,9 @@ DFButton("Copy Link") {
 ```swift
 .onChange(of: networkMonitor.isConnected) { _, connected in
     if !connected {
-        DFToastQueue.shared.show("You're offline", style: .warning, duration: 0)
+        DFToastQueue.shared.show(text: "You're offline", duration: 10, severity: .warning)
     } else {
-        DFToastQueue.shared.dismissAll()
-        DFToastQueue.shared.show("Back online", style: .success, duration: 2)
+        DFToastQueue.shared.show(text: "Back online", duration: 2, severity: .success)
     }
 }
 ```
@@ -556,8 +556,8 @@ DFButton("Copy Link") {
 | Save/discard decision before leaving a screen | `DFAlert` with multiple named actions |
 | Non-blocking success confirmation | `DFToast` `.success` |
 | Non-blocking transient error | `DFToast` `.error` with optional Retry action |
-| Background operation progress | `DFToast` `.info` with long or persistent duration |
-| An error that changes app behavior until resolved | `DFToast` `.warning` persistent |
+| Background operation progress | `DFToast` `.info` with a long duration |
+| An error that changes app behavior until resolved | `DFToast` `.warning` with a long duration |
 | Focused multi-step flow | `DFModal` or `DFSheet` |
 | Contextual help text | `DFTooltip` or `DFPopover` |
 

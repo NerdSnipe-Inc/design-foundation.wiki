@@ -1,6 +1,6 @@
 # DesignFoundation
 
-A token-based SwiftUI design system that gives you 30+ production-ready components all wired to a single shared theme. Set the theme once at the app root — every button, input, card, and modal underneath inherits it automatically. Swap a color token and the entire UI updates. Works on iOS 18+, macOS 15+, and visionOS 2+, is Swift 6 strict concurrency safe, and ships Liquid Glass styles for iOS/macOS 26+.
+A token-based SwiftUI design system that gives you 50+ production-ready components all wired to a single shared theme. Set the theme once at the app root — every button, input, card, and modal underneath inherits it automatically. Swap a color token and the entire UI updates. Works on iOS 18+, macOS 15+, and visionOS 2+, is Swift 6 strict concurrency safe, and ships Liquid Glass styles for iOS/macOS 26+.
 
 The project exists because rebuilding the same primitives from scratch on every new SwiftUI project — and watching the design drift within months as teams use ad-hoc values — is a solved problem that shouldn't have to be solved again.
 
@@ -22,7 +22,7 @@ VStack { ... }
     .dfTheme({ var t = DFTheme.auroraLight; t.colors.primary = .purple; return t }())
 ```
 
-Four presets ship — `.slate`, `.aurora`, `.copper`, `.sage` — each pairing a light and dark theme that switches automatically on `colorScheme` changes. See [[Theme-Presets]] for the full palette comparison and [[Theming]] for building a custom theme from tokens.
+Five presets ship — `.slate`, `.aurora`, `.copper`, `.sage`, `.garnet` — each pairing a light and dark theme that switches automatically on `colorScheme` changes. See [[Theme-Presets]] for the full palette comparison and [[Theming]] for building a custom theme from tokens.
 
 ### Cross-Platform Without `#if os()` Guards
 
@@ -62,7 +62,7 @@ See [[Liquid-Glass]] for the full list of glass-capable components and the fallb
 
 ## Quick Install
 
-**Xcode:** File → Add Package Dependencies → paste the URL below → select **Up to Next Major Version** from `1.0.0`.
+**Xcode:** File → Add Package Dependencies → paste the URL below → select **Up to Next Major Version** from `1.7.0`.
 
 ```
 https://github.com/NerdSnipe-Inc/design-foundation
@@ -84,13 +84,15 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/NerdSnipe-Inc/design-foundation",
-            from: "1.0.0"
+            from: "1.7.0"
         )
     ],
     targets: [
         .target(
             name: "YourApp",
-            dependencies: ["DesignFoundation"]
+            dependencies: [
+                .product(name: "DesignFoundation", package: "design-foundation")
+            ]
         )
     ]
 )
@@ -151,7 +153,7 @@ All 33 components and form utilities organized by category. Style variant counts
 | `DFPopover` | Overlays | Anchored floating panel for contextual content | 3 (`arrow`, `compact`, `glass`¹) |
 | `DFTooltip` | Overlays | On-hover or long-press hint bubble wrapping any trigger view | 2 (`bubble`, `glass`¹) |
 | `DFAlert` | Feedback | Convenience wrapper over native SwiftUI alert with typed action roles | Native system alert |
-| `DFToast` | Feedback | Non-blocking notification with queue management and auto-dismiss | 3 styles (`success`, `error`, `info`) |
+| `DFToast` | Feedback | Non-blocking notification with queue management and auto-dismiss | 4 severities (`info`, `success`, `warning`, `error`), 8 styles |
 | `DFSkeleton` | Loading | Shimmer placeholder for async content; rectangle and circle shapes | 1 (shimmer) |
 | `DFProgressBar` | Loading | Linear, circular, and indeterminate progress indicator | 3 variants |
 | `DFList` | Data | Themed list with swipe-to-delete, drag reorder, and multi-select | 1 (`default`) |
@@ -212,7 +214,7 @@ All input components share `DFValidationState` (`.idle`, `.valid`, `.error(Strin
 ### Feedback
 
 - **`DFAlert`** — Typed convenience wrapper over the native SwiftUI alert system. Define actions with `DFAlertAction` carrying `role: .cancel` or `role: .destructive`. Applied as `.dfAlert(isPresented:alert:)`. → [[Alerts-and-Toasts]]
-- **`DFToast`** — Non-blocking notification with `success`, `error`, and `info` styles. `DFToastQueue.shared` manages FIFO display and auto-dismiss timing. Apply `.dfToast(queue:)` once at the scene root. → [[Alerts-and-Toasts]]
+- **`DFToast`** — Non-blocking notification with `info`, `success`, `warning` and `error` severities, an optional title and action, nine positions, and eight styles (`.default`, `.tinted`, `.filled`, `.inverse`, `.frosted`, `.glass`, `.banner`, `.compact`). `DFToastQueue.shared` manages FIFO display and auto-dismiss timing. Apply `.dfToast(queue:)` once at the scene root. → [[Alerts-and-Toasts]]
 
 ### Loading States
 
@@ -346,7 +348,7 @@ If your app needs production-ready auth flows (sign in, sign up, OTP, forgot pas
 | [[Cards]] | `DFCard` — padding, styles, composing with other components |
 | [[Overlays]] | `DFModal`, `DFSheet`, `DFPopover`, `DFTooltip` — presentation patterns, glass variants |
 | [[Alerts-and-Toasts]] | `DFAlert`, `DFToast`, `DFToastQueue` — queue management, styles, dismiss timing |
-| [[Popups]] | `.dfPopup` — center, toast, and floater popups, nine positions, transitions, positioned toasts, `DFPopupStyle` |
+| [[Popups]] | `.dfPopup` — center, toast, floater and sheet popups, nine positions, transitions, backdrops, surface styles, `DFPopupCard`, toast styles and actions, `DFPopupStyle` |
 | [[Advanced-Popups]] | Pro — `dfScrollPopup`, `dfPopupWindow`, `DFPopupCenter` priority queue, motion presets, haptics |
 | [[Loading-States]] | `DFSkeleton`, `DFProgressBar` — shapes, variants, skeleton screen composition |
 | [[Lists-and-Tables]] | `DFList`, `DFListRow`, `DFTable` — delete, reorder, multi-select, sort |

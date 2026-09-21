@@ -10,6 +10,29 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ---
 
+## [1.7.0]
+
+This release turns the popup engine into a full surface system: styled popups, a bottom-sheet kind, ready-made popup cards, and styled toasts with titles and actions.
+
+### Added
+- **Popup surface styles** — `.dfPopupStyle(_:)` now has `.standard` (upgraded: hairline border, layered soft shadow, continuous corners), `.frosted`, `.glass` (iOS/macOS 26, honors `theme.materials.preferLiquidGlass`), `.accent`, `.gradient`, `.inverse`, `.outlined` and `.tinted(_:)` (per `DFToastSeverity`). Colored styles resolve a foreground that reaches WCAG AA (4.5:1) on every fill stop and re-point the subtree's theme and default `DFButton` at it, so plain content stays legible in every preset, light and dark. See [[Popups]].
+- **`DFPopupKind.sheet` / `DFPopupConfiguration.sheet(...)`** — a bottom-anchored, full-width popup with rounded top corners, a grabber and drag-to-dismiss.
+- **`DFPopupBackdrop` (`.none` / `.dim` / `.blur`)** via the additive `DFPopupConfiguration.backdrop`. `nil` (default) keeps deriving from `dimsBackground`; a non-nil value wins. `resolvedBackdrop` reports the result.
+- **`DFPopupCard`, `DFPopupHeader`, `DFPopupActions`, `DFPopupIconBadge`, `DFPopupAction`** — ready-made popup content with an icon badge or edge-to-edge hero media, a title, a message, up to three actions and an optional close button.
+- **Toast styles** — `.dfToast(style:)` and `.dfToastStyle(_:)` gain `.tinted`, `.filled`, `.inverse`, `.frosted`, `.glass` (26+), `.banner` (full-width, flush, severity stripe) and `.compact`; `.default` is upgraded. `DFToastStyle.layout` (default `.floating`) lets a style ask for a flush host.
+- **`.dfToast(style:)`** — styles the toast layer directly. Toasts are drawn in an overlay owned by `.dfToast()`, so they read the environment from outside that modifier: `content.dfToastStyle(.tinted).dfToast()` does not restyle them, while `content.dfToast(style: .tinted)` and `content.dfToast().dfToastStyle(.tinted)` do.
+- **`DFToastMessage.title` / `actionTitle` / `action`** and matching `DFToastQueue.show(...)` parameters (all optional, existing calls unchanged). Tapping the action runs it, then dismisses the toast. New toasts are announced to VoiceOver.
+- **`DFAnimationTokens.spring`** — an additive spring token used for popup entrances; Reduce Motion falls back to a short fade.
+- Escape key dismisses popups on macOS.
+
+### Fixed
+- **`DFDataTable`** — arrow-key movement from a multi-row selection anchored on `Set.first`, whose order is arbitrary and differs per process, so it could start from a random selected row. It now anchors on the first selected row in table order.
+
+### Changed
+- **Documentation** — the docs site has a Popups section with real Simulator recordings; the README, the AI agent context files and `docs/llms.txt` were rewritten against the source; the doc-snippet CI check now also compiles the Swift code in `README.md`; and the notarized DFPlayground download was refreshed with the new Popup Lab. The wiki [[Popups]] and [[Advanced-Popups]] pages were rewritten for the current API.
+
+---
+
 ## [1.6.0]
 
 This release adds a themed popup engine and lets toasts appear anywhere on screen.

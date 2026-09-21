@@ -802,7 +802,7 @@ struct AccountSettingsForm: View {
         Task {
             try? await Task.sleep(for: .seconds(1))
             isSaving = false
-            DFToastQueue.shared.show("Settings saved", style: .success)
+            DFToastQueue.shared.show(text: "Settings saved", severity: .success)
         }
     }
 }

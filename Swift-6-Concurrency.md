@@ -129,7 +129,6 @@ Beyond the theme layer, every data type you construct to configure a DesignFound
 | `DFAlertActionRole` | enum | Synthesized |
 | `DFToastMessage` | struct | Explicit |
 | `DFToastSeverity` | enum | Synthesized |
-| `DFToastAction` | struct | Explicit (closure annotated `@Sendable`) |
 | `DFFormState` | struct | Explicit |
 | `DFFieldValidator` | struct | Explicit |
 | `DFPlatformContext` | struct | Explicit |
@@ -155,9 +154,8 @@ public struct DFAlertAction: Sendable {
     public init(title: String, role: DFAlertActionRole, action: @escaping @Sendable () -> Void)
 }
 
-public struct DFToastAction: Sendable {
-    public init(label: String, action: @escaping @Sendable () -> Void)
-}
+// Toast actions are plain closure parameters, not a separate type:
+// DFToastQueue.shared.show(text:actionTitle:action: (@MainActor @Sendable () -> Void)?)
 ```
 
 The `@Sendable` annotation on a closure means the compiler will verify that everything you capture in that closure is itself `Sendable` (or isolated to the same actor). This is where most developer-side concurrency errors surface when first adopting DesignFoundation in a Swift 6 project. See [Capturing Self in Button Closures](#capturing-self-in-button-closures) for solutions.
@@ -174,8 +172,12 @@ The `@Sendable` annotation on a closure means the compiler will verify that ever
 @MainActor
 public final class DFToastQueue: ObservableObject {
     public static let shared: DFToastQueue
-    public func show(_ message: String, style: DFToastSeverity)
+    public func show(text: String, icon: String? = nil, duration: TimeInterval = 3.0,
+                     severity: DFToastSeverity = .info, position: DFPopupPosition = .top,
+                     title: String? = nil, actionTitle: String? = nil,
+                     action: (@MainActor @Sendable () -> Void)? = nil)
     public func show(_ message: DFToastMessage)
+    public func dismiss(id: UUID)
 }
 ```
 
@@ -188,7 +190,7 @@ struct SaveButton: View {
     var body: some View {
         DFButton("Save") {
             // SwiftUI action closures are called on the main actor
-            DFToastQueue.shared.show("Saved!", style: .success)
+            DFToastQueue.shared.show(text: "Saved!", severity: .success)
         }
     }
 }
@@ -203,7 +205,7 @@ DFButton("Upload") {
     Task {
         await uploadFile()
         // Hop to main actor happens automatically
-        DFToastQueue.shared.show("Upload complete", style: .success)
+        DFToastQueue.shared.show(text: "Upload complete", severity: .success)
     }
 }
 ```
@@ -216,11 +218,11 @@ If your async function is not `@MainActor`, you must `await` the call. The compi
 func performSync() async {
     await uploadFile()
     // ✗ ERROR: Expression is 'async' but is not marked with 'await'
-    // DFToastQueue.shared.show("Done", style: .success)
+    // DFToastQueue.shared.show(text: "Done", severity: .success)
 
     // ✓ Correct: explicit await to hop to main actor
     await MainActor.run {
-        DFToastQueue.shared.show("Done", style: .success)
+        DFToastQueue.shared.show(text: "Done", severity: .success)
     }
 }
 ```
@@ -232,7 +234,7 @@ If you have a completion-handler-based callback that is not on the main thread:
 ```swift
 legacySDK.doWork { result in
     Task { @MainActor in
-        DFToastQueue.shared.show(result.message, style: .success)
+        DFToastQueue.shared.show(text: result.message, severity: .success)
     }
 }
 ```
@@ -378,9 +380,9 @@ struct RegistrationView: View {
                 let result = await RegistrationService.submit(snapshot)
                 await MainActor.run {
                     if result.success {
-                        DFToastQueue.shared.show("Registered!", style: .success)
+                        DFToastQueue.shared.show(text: "Registered!", severity: .success)
                     } else {
-                        DFToastQueue.shared.show(result.errorMessage, style: .error)
+                        DFToastQueue.shared.show(text: result.errorMessage, severity: .error)
                     }
                 }
             }

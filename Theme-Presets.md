@@ -16,12 +16,13 @@ Presets encode more than color. Each one ships with a calibrated radius scale, s
 4. [Aurora](#aurora-preset)
 5. [Copper](#copper-preset)
 6. [Sage](#sage-preset)
-7. [Comparison Table](#comparison-table)
-8. [Choosing a Preset](#choosing-a-preset)
-9. [Building a Custom Preset](#building-a-custom-preset)
-10. [Previewing in Xcode Canvas](#previewing-in-xcode-canvas)
-11. [Runtime Preset Switching](#runtime-preset-switching)
-12. [Per-Platform Preset Overrides](#per-platform-preset-overrides)
+7. [Garnet](#garnet-preset)
+8. [Comparison Table](#comparison-table)
+9. [Choosing a Preset](#choosing-a-preset)
+10. [Building a Custom Preset](#building-a-custom-preset)
+11. [Previewing in Xcode Canvas](#previewing-in-xcode-canvas)
+12. [Runtime Preset Switching](#runtime-preset-switching)
+13. [Per-Platform Preset Overrides](#per-platform-preset-overrides)
 
 ---
 
@@ -47,7 +48,7 @@ ContentView().dfTheme(.slateLight)
 ContentView().dfTheme(.slateDark)
 ```
 
-Each preset exposes named `DFTheme` constants following the `<preset><Variant>` pattern: `.defaultLight` / `.defaultDark`, `.slateLight` / `.slateDark`, `.auroraLight` / `.auroraDark`, `.copperLight` / `.copperDark`, `.sageLight` / `.sageDark`.
+Each preset exposes named `DFTheme` constants following the `<preset><Variant>` pattern: `.defaultLight` / `.defaultDark`, `.slateLight` / `.slateDark`, `.auroraLight` / `.auroraDark`, `.copperLight` / `.copperDark`, `.sageLight` / `.sageDark`, `.garnetLight` / `.garnetDark`.
 
 ### Sub-tree override
 
@@ -235,6 +236,25 @@ struct WellnessCheckIn: View {
 
 ---
 
+## Garnet Preset
+
+**Personality.** A bold, saturated red on neutral grey surfaces: confident and gallery-clean rather than warm or earthy (contrast with Copper). Dark mode keeps a brightened red for legibility instead of shifting to a neutral accent. A tight radius scale keeps it editorial.
+
+| Token | Value |
+|-------|-------|
+| Primary (light) | `#C8102E` — deep garnet red |
+| Primary (dark) | `#E8203E` — brightened red |
+| `radius.md` | 6 pt |
+| Shadow opacity | 12% |
+
+**Ideal for:** editorial and media apps, retail, and brands that want a strong red accent.
+
+```swift
+ContentView().dfThemePreset(.garnet)
+```
+
+---
+
 ## Comparison Table
 
 | Preset | Primary (Light) | Primary (Dark) | `radius.md` | Shadow | Character |
@@ -244,6 +264,7 @@ struct WellnessCheckIn: View {
 | **Aurora** | `#6C47FF` violet | `#A78BFA` lavender | 10 pt | 6% | Creative, luminous, airy |
 | **Copper** | `#C4623E` terracotta | `#F4A261` amber | 6 pt | 12% | Warm, tactile, grounded |
 | **Sage** | `#2D6A4F` forest | `#74C69D` mint | 12 pt | 4% | Calm, natural, open |
+| **Garnet** | `#C8102E` garnet red | `#E8203E` bright red | 6 pt | 12% | Bold, editorial, confident |
 
 ---
 
@@ -262,7 +283,7 @@ struct WellnessCheckIn: View {
 | Utilities | `.default` | Matches system expectations |
 | Education | `.aurora` or `.sage` | Aurora for engagement; Sage for focus |
 
-> **Tip:** choose by emotional register: **trustworthy → .slate**, **expressive → .aurora**, **warm → .copper**, **calm → .sage**, **native → .default**.
+> **Tip:** choose by emotional register: **trustworthy → .slate**, **expressive → .aurora**, **warm → .copper**, **calm → .sage**, **bold → .garnet**, **native → .default**.
 
 ---
 
