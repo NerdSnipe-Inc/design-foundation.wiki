@@ -1,504 +1,258 @@
 # Text Fields and Inputs
 
-DesignFoundation ships seven input primitives — `DFTextField`, `DFSecureField`, `DFToggle`, `DFSlider`, `DFPicker`, `DFDatePicker`, and `DFCheckbox` — each following the same style protocol pattern that governs the rest of the library. Every component reads the active theme from the environment, responds to `isEnabled`, and exposes a `dfXxxStyle(_:)` modifier for swapping visual variants.
+This page documents the text-entry components — `DFTextField`, `DFSecureField`, `DFTextArea` — and the shared `DFValidationState` they use to show validation feedback. The other input controls (`DFToggle`, `DFSlider`, `DFPicker`, `DFDatePicker`, `DFCheckbox`, `DFQuantityStepper`, `DFRadioPickerView`, `DFCalendarView`) are on [[Controls]]. Keyed form state and validators are on [[Forms-and-Validation]]. The docs-site overview is at [Inputs](https://nerdsnipe-inc.github.io/design-foundation/#inputs).
 
-**Related pages:** [[Getting-Started]] · [[Theming]] · [[Buttons]] · [[Forms-and-Validation]]
+All components read the active `DFTheme` from `@Environment(\.dfTheme)`, so they follow whichever `.dfThemePreset(_:)` or `.dfTheme(_:)` is set above them. Each honors SwiftUI's `.disabled(_:)` (through `@Environment(\.isEnabled)`) by dimming to 50% opacity.
+
+---
+
+## DFValidationState
+
+```swift
+public enum DFValidationState: Sendable, Equatable {
+    case none
+    case error(String)
+    case valid
+}
+```
+
+Source: `Sources/DesignFoundation/Inputs/DFValidationState.swift`. There is no `.idle` case — the neutral state is `.none`.
+
+| Case | Built-in outlined / filled styles |
+|---|---|
+| `.none` | Border is `theme.colors.border` (outlined) or clear (filled); focused border is `theme.colors.primary` at 2 pt |
+| `.valid` | Border is `theme.colors.success` |
+| `.error(message)` | Border is `theme.colors.destructive`; `message` is rendered below the field in `theme.colors.destructive` at the caption size |
+
+```swift
+struct SignupEmailField: View {
+    @State private var email = ""
+
+    private var state: DFValidationState {
+        if email.isEmpty { return .none }
+        return email.contains("@") ? .valid : .error("Enter a valid email address")
+    }
+
+    var body: some View {
+        DFTextField("Email", text: $email, placeholder: "you@example.com", validationState: state)
+    }
+}
+```
+
+For form-wide state (touched tracking, validators, submit gating) use `DFFormState`, which produces a `DFValidationState` per field — see [[Forms-and-Validation]].
 
 ---
 
 ## DFTextField
 
-`DFTextField` is the standard single-line text input. It supports an optional label, a placeholder, leading and trailing accessory views, and first-class integration with `DFValidationState`.
+A single-line text input. It has four initializers (all in `Inputs/TextField/DFTextField.swift`). `placeholder` defaults to `""` and `validationState` defaults to `.none` in every one.
 
-### Initializer Signatures
-
-```swift
+```text
 // 1. Plain
-public init(
-    _ label: String,
-    text: Binding<String>,
-    placeholder: String = "",
-    validationState: DFValidationState = .none
-)
+DFTextField(_ label: String, text: Binding<String>, placeholder: String = "",
+            validationState: DFValidationState = .none)
 
-// 2. Leading + trailing accessory views
-public init<Leading: View, Trailing: View>(
-    _ label: String,
-    text: Binding<String>,
-    placeholder: String = "",
-    validationState: DFValidationState = .none,
-    @ViewBuilder leading: () -> Leading,
-    @ViewBuilder trailing: () -> Trailing
-)
+// 2. Leading and trailing accessory views
+DFTextField(_ label: String, text: Binding<String>, placeholder: String = "",
+            validationState: DFValidationState = .none,
+            @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing)
 
-// 3. Leading accessory view only
-public init<Leading: View>(
-    _ label: String,
-    text: Binding<String>,
-    placeholder: String = "",
-    validationState: DFValidationState = .none,
-    @ViewBuilder leading: () -> Leading
-)
+// 3. Leading only
+DFTextField(..., @ViewBuilder leading: () -> Leading)
 
-// 4. Trailing accessory view only
-public init<Trailing: View>(
-    _ label: String,
-    text: Binding<String>,
-    placeholder: String = "",
-    validationState: DFValidationState = .none,
-    @ViewBuilder trailing: () -> Trailing
-)
+// 4. Trailing only
+DFTextField(..., @ViewBuilder trailing: () -> Trailing)
 ```
 
-### Style Variants
+The `leading:` / `trailing:` labels are required. Without them, an unlabeled trailing closure is ambiguous between the overloads.
 
-| Style | Token | Default |
-|---|---|---|
-| `DFOutlinedTextFieldStyle` | `.outlined` | Yes |
-| `DFFilledTextFieldStyle` | `.filled` | No |
-| `DFGlassTextFieldStyle` | `.glass` | No — requires iOS 26+ / macOS 26+ |
+A non-empty `label` is drawn above the field in the caption style; an empty label draws nothing there. The VoiceOver label is the `label`, or the `placeholder` when the label is empty.
 
 ```swift
-// Applied to a container — all child fields inherit
-VStack {
-    DFTextField("First name", text: $first)
-    DFTextField("Last name", text: $last)
-}
-.dfTextFieldStyle(.outlined)
-```
+struct TextFieldExamples: View {
+    @State private var name = ""
+    @State private var query = ""
+    @State private var amount = ""
+    @State private var website = ""
 
-### Examples
+    var body: some View {
+        VStack(spacing: 16) {
+            DFTextField("Full name", text: $name, placeholder: "Jordan Lee")
 
-```swift
-// Minimal
-DFTextField("Username", text: $username)
+            DFTextField("Search", text: $query, leading: {
+                Image(systemName: "magnifyingglass")
+            })
 
-// With placeholder and leading icon
-DFTextField("Email address", text: $email, placeholder: "you@example.com") {
-    Image(systemName: "envelope")
-}
+            DFTextField("Amount", text: $amount, trailing: {
+                Text("USD")
+            })
 
-// Email field with leading icon and trailing clear button
-DFTextField(
-    "Email",
-    text: $email,
-    placeholder: "you@example.com"
-) {
-    Image(systemName: "envelope")
-} trailing: {
-    if !email.isEmpty {
-        Button { email = "" } label: {
-            Image(systemName: "xmark.circle.fill")
+            DFTextField("Website", text: $website, leading: {
+                Image(systemName: "globe")
+            }, trailing: {
+                if !website.isEmpty {
+                    Button { website = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                }
+            })
         }
-        .buttonStyle(.plain)
+    }
+}
+```
+
+### Style variants
+
+Set a style with `.dfTextFieldStyle(_:)` on the field or any ancestor (it flows through `@Environment(\.dfTextFieldStyle)`). The default is `.outlined`.
+
+| Static shorthand | Type | Availability | Look |
+|---|---|---|---|
+| `.outlined` (default) | `DFOutlinedTextFieldStyle` | all | `theme.colors.surface` fill with a 1 pt border (2 pt when focused) |
+| `.filled` | `DFFilledTextFieldStyle` | all | Surface fill, no border until focused or validated; disabled fill is `theme.colors.interactiveDisabled` |
+| `.glass` | `DFGlassTextFieldStyle` | iOS 26+ / macOS 26+ | Translucent `theme.materials.surfaceMaterial` background with white strokes |
+
+```swift
+struct TextFieldStyles: View {
+    @State private var text = ""
+
+    var body: some View {
+        VStack(spacing: 16) {
+            DFTextField("Outlined", text: $text)
+            DFTextField("Filled", text: $text).dfTextFieldStyle(.filled)
+
+            if #available(iOS 26, macOS 26, *) {
+                DFTextField("Glass", text: $text).dfTextFieldStyle(.glass)
+            }
+        }
+    }
+}
+```
+
+`.glass` is declared `@available(iOS 26, macOS 26, *)`, so guard it with `#available` when your deployment target is lower. The glass style reads `theme.materials.preferLiquidGlass`; when that flag is `false` it draws the same border colors and `theme.colors.surface` fill as the outlined style instead of a translucent material.
+
+### Writing a custom style
+
+`DFTextFieldStyle` has one requirement, `makeBody(configuration:)`. `DFTextFieldStyleConfiguration` carries `label`, `placeholder`, `fieldContent` (the already-built native field as `AnyView`), `leadingContent` and `trailingContent` (optional `AnyView`), `isFocused`, `isDisabled`, `validationState` and `theme`. The modifier requires `Sendable` conformance.
+
+```swift
+struct UnderlineTextFieldStyle: DFTextFieldStyle, Sendable {
+    func makeBody(configuration: DFTextFieldStyleConfiguration) -> some View {
+        let theme = configuration.theme
+        VStack(alignment: .leading, spacing: theme.spacing.xs) {
+            if !configuration.label.isEmpty {
+                Text(configuration.label)
+                    .font(theme.typography.caption.font)
+                    .foregroundStyle(theme.colors.textSecondary)
+            }
+            HStack(spacing: theme.spacing.sm) {
+                configuration.leadingContent
+                configuration.fieldContent
+                configuration.trailingContent
+            }
+            Rectangle()
+                .fill(configuration.isFocused ? theme.colors.primary : theme.colors.border)
+                .frame(height: configuration.isFocused ? 2 : 1)
+            if case .error(let message) = configuration.validationState {
+                Text(message)
+                    .font(theme.typography.caption.font)
+                    .foregroundStyle(theme.colors.destructive)
+            }
+        }
     }
 }
 
-// With live validation state
-DFTextField(
-    "Email",
-    text: $email,
-    placeholder: "you@example.com",
-    validationState: emailValidationState
-) {
-    Image(systemName: "envelope")
-}
+struct UnderlineDemo: View {
+    @State private var name = ""
 
-// Filled style
-VStack(spacing: 16) {
-    DFTextField("Display name", text: $displayName)
-    DFTextField("Handle", text: $handle, placeholder: "@username")
+    var body: some View {
+        DFTextField("Name", text: $name)
+            .dfTextFieldStyle(UnderlineTextFieldStyle())
+    }
 }
-.dfTextFieldStyle(.filled)
 ```
+
+### Component tokens
+
+`theme.components.textField` is a `DFTextFieldTokens` with optional `cornerRadius`, `horizontalPadding`, `verticalPadding`, `inputStyle` and `labelStyle` (`DFTextStyle?`). The struct exists and is part of `DFComponentTokens`, but none of the built-in text field styles currently read it (a search of `Sources/DesignFoundation` finds no use outside its declaration). Read it from your own custom style if you want per-theme overrides. Corner radius, padding and fonts in the built-in styles come from `theme.radius.md`, `theme.spacing.md` / `.sm` and `theme.typography.body` / `.caption`.
 
 ---
 
 ## DFSecureField
 
-`DFSecureField` wraps SwiftUI's `SecureField` and adds a built-in show/hide toggle button on the trailing edge.
+A password field with a built-in show/hide (reveal) button. One initializer:
 
-### Initializer Signature
-
-```swift
-public init(
-    _ label: String,
-    text: Binding<String>,
-    placeholder: String = "",
-    validationState: DFValidationState = .none
-)
+```text
+DFSecureField(_ label: String, text: Binding<String>, placeholder: String = "",
+              validationState: DFValidationState = .none)
 ```
 
-### Style Variants
-
-| Style | Token | Default |
-|---|---|---|
-| `DFOutlinedSecureFieldStyle` | `.outlined` | Yes |
-| `DFFilledSecureFieldStyle` | `.filled` | No |
-| `DFGlassSecureFieldStyle` | `.glass` | No — requires iOS 26+ / macOS 26+ |
-
-### Examples
+It swaps between a native `SecureField` and `TextField` on the same binding when the reveal button is tapped. The reveal state is internal to the view. It does not wrap `DFTextField` and has no leading/trailing slots.
 
 ```swift
-// Minimal password entry
-DFSecureField("Password", text: $password, placeholder: "Enter password")
-
-// Confirm password with match validation
-DFSecureField(
-    "Confirm password",
-    text: $confirmPassword,
-    placeholder: "Repeat password",
-    validationState: confirmState
-)
-
-// Filled style
-VStack(spacing: 12) {
-    DFTextField("Email", text: $email, placeholder: "you@example.com") {
-        Image(systemName: "envelope")
-    }
-    DFSecureField("Password", text: $password, placeholder: "Password")
-    DFButton("Sign in") { signIn() }
-}
-.dfTextFieldStyle(.filled)
-.dfSecureFieldStyle(.filled)
-```
-
----
-
-## DFToggle
-
-A themed wrapper around SwiftUI's native `Toggle`.
-
-### Initializer Signature
-
-```swift
-public init(_ label: String, isOn: Binding<Bool>)
-```
-
-### Style Variants
-
-| Style | Token | Default | Description |
-|---|---|---|---|
-| `DFSwitchToggleStyle` | `.switch` | Yes | Wraps native `Toggle` with `.toggleStyle(.switch)` and `theme.colors.primary` tint. |
-| `DFCheckboxToggleStyle` | `.checkbox` | No | Custom 20×20 pt rounded square checkbox with a bold checkmark. |
-| `DFGlassToggleStyle` | `.glass` | No | `.regularMaterial` checkbox; requires iOS 26+ / macOS 26+. |
-
-### Examples
-
-```swift
-// Default switch
-DFToggle("Enable notifications", isOn: $notificationsEnabled)
-
-// Checkbox style
-DFToggle("I agree to the terms of service", isOn: $agreed)
-    .dfToggleStyle(.checkbox)
-
-// Apply one style to a group
-VStack {
-    DFToggle("Marketing emails", isOn: $marketing)
-    DFToggle("Product updates", isOn: $updates)
-    DFToggle("Security alerts", isOn: $security)
-}
-.dfToggleStyle(.checkbox)
-
-// Disabled
-DFToggle("Feature flag (read-only)", isOn: .constant(true))
-    .disabled(true)
-```
-
----
-
-## DFSlider
-
-A themed slider that wraps SwiftUI's `Slider`.
-
-### Initializer Signature
-
-```swift
-public init(
-    _ label: String? = nil,
-    value: Binding<Double>,
-    in range: ClosedRange<Double> = 0...1,
-    step: Double? = nil
-)
-```
-
-### Style Variants
-
-| Style | Token | Default | Description |
-|---|---|---|---|
-| `DFStandardSliderStyle` | `.standard` | Yes | Label above track; no value or end-cap labels. |
-| `DFLabeledSliderStyle` | `.labeled` | No | Label + current value; min/max captions below track. |
-| `DFGlassSliderStyle` | `.glass` | No | Labeled layout inside `.regularMaterial`; requires iOS 26+. |
-
-### Examples
-
-```swift
-// Minimal
-DFSlider(value: $opacity)
-
-// With label
-DFSlider("Volume", value: $volume, in: 0...100)
-
-// Stepped
-DFSlider("Quality", value: $quality, in: 1...5, step: 1)
-
-// Labeled style
-DFSlider("Font size", value: $fontSize, in: 10...36, step: 1)
-    .dfSliderStyle(.labeled)
-```
-
----
-
-## DFPicker
-
-A themed picker that wraps SwiftUI's `Picker`. Works with any `Hashable & Sendable` selection type.
-
-### Initializer Signature
-
-```swift
-public init(
-    _ label: String,
-    selection: Binding<SelectionValue>,
-    @ViewBuilder content: () -> Content
-) where SelectionValue: Hashable & Sendable, Content: View
-```
-
-### Style Variants
-
-| Style | Token | Default | Description |
-|---|---|---|---|
-| `DFMenuPickerStyle` | `.menu` | Yes | Dropdown menu on all platforms. Tinted with `theme.colors.primary`. |
-| `DFSegmentedPickerStyle` | `.segmented` | No | Horizontal segmented control. Native appearance. |
-| `DFWheelPickerStyle` | `.wheel` | No | Wheel on iOS/watchOS; falls back to `.menu` on macOS. |
-| `DFGlassPickerStyle` | `.glass` | No | `.menu` style in `.regularMaterial`; requires iOS 26+. |
-
-### Examples
-
-```swift
-enum Role: String, CaseIterable, Hashable {
-    case viewer, editor, admin
-    var displayName: String { rawValue.capitalized }
-}
-
-@State private var role = Role.viewer
-
-DFPicker("Role", selection: $role) {
-    ForEach(Role.allCases, id: \.self) {
-        Text($0.displayName).tag($0)
-    }
-}
-
-// Segmented style
-DFPicker("Sort", selection: $sort) {
-    ForEach(SortOrder.allCases, id: \.self) {
-        Text($0.rawValue.capitalized).tag($0)
-    }
-}
-.dfPickerStyle(.segmented)
-```
-
----
-
-## DFDatePicker
-
-A themed date picker that wraps SwiftUI's `DatePicker`.
-
-### Initializer Signature
-
-```swift
-public init(
-    _ label: String,
-    selection: Binding<Date>,
-    in dateRange: ClosedRange<Date>? = nil,
-    displayedComponents: DatePickerComponents = [.date]
-)
-```
-
-### Style Variants
-
-| Style | Token | Default |
-|---|---|---|
-| `DFCompactDatePickerStyle` | `.compact` | Yes |
-| `DFGraphicalDatePickerStyle` | `.graphical` | No |
-| `DFWheelDatePickerStyle` | `.wheel` | No |
-| `DFGlassDatePickerStyle` | `.glass` | No — requires iOS 26+ |
-
-### Examples
-
-```swift
-// Date only, compact
-DFDatePicker("Date of birth", selection: $birthdate)
-
-// Date and time
-DFDatePicker(
-    "Scheduled for",
-    selection: $scheduledDate,
-    displayedComponents: [.date, .hourAndMinute]
-)
-
-// With min/max range
-DFDatePicker(
-    "Expiry date",
-    selection: $expiryDate,
-    in: Date()...oneYearFromNow
-)
-
-// Graphical calendar
-DFDatePicker("Pick a date", selection: $meetingDate)
-    .dfDatePickerStyle(.graphical)
-```
-
----
-
-## DFCheckbox
-
-A standalone checkbox component — distinct from `DFToggle`'s `.checkbox` style.
-
-### Initializer Signature
-
-```swift
-public init(isChecked: Binding<Bool>, label: String = "")
-```
-
-### Examples
-
-```swift
-// Minimal — terms agreement
-DFCheckbox(isChecked: $agreed, label: "I agree to the Terms of Service")
-
-// Multi-select list
-ForEach(interests, id: \.self) { interest in
-    DFCheckbox(
-        isChecked: Binding(
-            get: { selected.contains(interest) },
-            set: { isOn in
-                if isOn { selected.insert(interest) }
-                else { selected.remove(interest) }
-            }
-        ),
-        label: interest
-    )
-}
-
-// Disabled
-DFCheckbox(isChecked: $granted, label: "Access camera")
-    .disabled(isLocked)
-```
-
----
-
-## Validation State
-
-`DFValidationState` is shared by `DFTextField` and `DFSecureField`:
-
-```swift
-public enum DFValidationState: Sendable, Equatable {
-    case none            // No validation feedback shown
-    case error(String)   // Red border + inline error message
-    case valid           // Green border; no additional message
-}
-```
-
-### Pattern: Derive from a computed property
-
-```swift
-private var emailState: DFValidationState {
-    guard !email.isEmpty else { return .none }
-    let valid = email.contains("@") && email.contains(".")
-    return valid ? .valid : .error("Enter a valid email address")
-}
-
-DFTextField("Email", text: $email, validationState: emailState) {
-    Image(systemName: "envelope")
-}
-```
-
----
-
-## Building a Complete Form
-
-```swift
-import SwiftUI
-import DesignFoundation
-
-struct UserProfileForm: View {
-    @State private var displayName = ""
-    @State private var email = ""
+struct PasswordExample: View {
     @State private var password = ""
-    @State private var isPublic = true
-    @State private var emailNotifications = false
-    @State private var timezone = "UTC"
-    @State private var birthday = Date()
-    @State private var contentMaturity = 0.5
-    @State private var agreedToTerms = false
-    @State private var agreedToMarketing = false
-
-    private var emailState: DFValidationState {
-        guard !email.isEmpty else { return .none }
-        return email.contains("@") ? .valid : .error("Enter a valid email address")
-    }
-
-    private var passwordState: DFValidationState {
-        guard !password.isEmpty else { return .none }
-        return password.count >= 8 ? .valid : .error("Must be at least 8 characters")
-    }
-
-    private let timezones = ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London"]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                DFTextField("Display name", text: $displayName, placeholder: "Your public name") {
-                    Image(systemName: "person")
-                }
-
-                DFTextField(
-                    "Email",
-                    text: $email,
-                    placeholder: "you@example.com",
-                    validationState: emailState
-                ) {
-                    Image(systemName: "envelope")
-                }
-
-                DFSecureField(
-                    "Password",
-                    text: $password,
-                    placeholder: "At least 8 characters",
-                    validationState: passwordState
-                )
-
-                DFPicker("Timezone", selection: $timezone) {
-                    ForEach(timezones, id: \.self) { Text($0).tag($0) }
-                }
-
-                DFDatePicker("Birthday", selection: $birthday, in: ...Date())
-                    .dfDatePickerStyle(.compact)
-
-                DFSlider("Content maturity", value: $contentMaturity, in: 0...1)
-                    .dfSliderStyle(.labeled)
-
-                DFToggle("Public profile", isOn: $isPublic)
-                DFToggle("Email notifications", isOn: $emailNotifications)
-
-                DFCheckbox(isChecked: $agreedToTerms, label: "I agree to the Terms of Service")
-                DFCheckbox(isChecked: $agreedToMarketing, label: "Send me product updates")
-
-                DFButton("Save profile") { saveProfile() }
-                    .disabled(!agreedToTerms)
-                    .padding(.top, 8)
-            }
-            .padding()
-        }
-        .dfTextFieldStyle(.filled)
-        .dfSecureFieldStyle(.filled)
+        DFSecureField(
+            "Password",
+            text: $password,
+            placeholder: "At least 8 characters",
+            validationState: password.count >= 8 ? .valid : .none
+        )
     }
-
-    private func saveProfile() { /* persistence logic */ }
 }
 ```
 
+Styles are set with `.dfSecureFieldStyle(_:)` (`\.dfSecureFieldStyle`): `.outlined` (default, `DFOutlinedSecureFieldStyle`), `.filled` (`DFFilledSecureFieldStyle`) and `.glass` (`DFGlassSecureFieldStyle`, iOS 26+ / macOS 26+). `DFSecureFieldStyleConfiguration` has `label`, `placeholder`, `fieldContent`, `isRevealed`, `onToggleReveal`, `isFocused`, `isDisabled`, `validationState` and `theme`. Custom styles conform to `DFSecureFieldStyle` and must also be `Sendable`.
+
 ---
 
-*See also: [[Buttons]] · [[Theming]] · [[Forms-and-Validation]] · [[Lists-Tables-and-Data]] · [[Getting-Started]]*
+## DFTextArea
+
+A multiline input built on `TextEditor`, drawn to match the outlined `DFTextField`. Use it for bios, notes and comments.
+
+```text
+DFTextArea(_ label: String, text: Binding<String>, placeholder: String = "",
+           minLines: Int = 3, maxLines: Int = 8,
+           validationState: DFValidationState = .none)
+```
+
+`minLines` / `maxLines` set the minimum and maximum height (the height is approximated from the body font's line spacing, not a hard line count). The placeholder is drawn while the text is empty. The border colors follow `DFValidationState` the same way as the text field, and an `.error` message shows below.
+
+```swift
+struct BioEditor: View {
+    @State private var bio = ""
+
+    var body: some View {
+        DFTextArea(
+            "Bio",
+            text: $bio,
+            placeholder: "Tell your story…",
+            minLines: 4,
+            maxLines: 10,
+            validationState: bio.count > 280 ? .error("Keep it under 280 characters") : .none
+        )
+    }
+}
+```
+
+`DFTextArea` has no style protocol, no `.dfTextAreaStyle` modifier and no glass variant; its appearance comes straight from theme tokens.
+
+---
+
+## Accessibility
+
+- `DFTextField` and `DFSecureField` set `accessibilityLabel` to `label`, falling back to `placeholder` when the label is empty. `DFTextArea` does the same.
+- The error text is real `Text` in the view tree, so VoiceOver reads it after the field.
+- Focus is tracked with `@FocusState`; the built-in styles draw a 2 pt border on focus, and the native field inside is created with `.focusEffectDisabled()`.
+- Disabled fields are dimmed to 50% opacity and use `theme.colors.textDisabled` for text.
+
+---
+
+## Where next
+
+- [[Controls]] — toggles, sliders, pickers, date pickers, checkbox, stepper, radio list, calendar.
+- [[Forms-and-Validation]] — `DFFormState`, `DFValidatedTextField` and the five built-in validators.
+- [[Style-System]] — how style protocols, `Any…Style` type erasure and environment propagation work.
+- [[Liquid-Glass]] — the `.glass` styles and their availability.

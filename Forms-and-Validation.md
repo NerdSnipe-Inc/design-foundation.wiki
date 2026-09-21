@@ -1,541 +1,281 @@
 # Forms and Validation
 
-DesignFoundation ships a complete form validation system: `DFValidationState` for per-field feedback, `DFFieldValidator` for composable validation rules, and `DFFormState` — an `@Observable` class that ties fields, validators, and submission logic together. This page documents the full API and shows three complete form examples.
+DesignFoundation's form layer has four pieces: the `DFFieldValidator` protocol with five built-in validators, `DFFormState` (an `@Observable` store of keyed field values, errors and touched flags), `DFValidatedTextField` (a text field bound to one `DFFormState` field), and `DFValidationState` (the value the input components use to draw error / valid styling). Sources: `Sources/DesignFoundation/Forms/Validation/` and `Inputs/DFValidationState.swift`.
 
-**Related pages:** [[Text-Fields-and-Inputs]] · [[Buttons]] · [[Layout]] · [[Getting-Started]]
+The input components themselves are documented on [[Text-Fields-and-Inputs]] and [[Controls]].
 
 ---
 
 ## DFValidationState
 
-The unit of per-field feedback. All input components that accept a `validationState` argument read this type.
-
 ```swift
 public enum DFValidationState: Sendable, Equatable {
-    case none              // No feedback shown; initial state
-    case valid             // Green border; no message
-    case error(String)     // Red border + inline error message below the field
+    case none
+    case error(String)
+    case valid
 }
 ```
 
-### Surfacing Rules
-
-| State | Border color | Message shown | When to use |
-|-------|-------------|---------------|-------------|
-| `.none` | `theme.colors.border` | None | Before the user has touched the field |
-| `.valid` | `theme.colors.success` | None | Field passes all validators |
-| `.error("msg")` | `theme.colors.error` | Yes — the associated string | Field fails at least one validator |
-
-Prefer `.none` over `.error` until the user has interacted with the field to avoid prematurely flagging empty required fields.
+`DFTextField`, `DFSecureField` and `DFTextArea` take a `validationState:` parameter (default `.none`). `.error(message)` draws the destructive border and shows the message under the field; `.valid` draws the success border. `DFFormState.validationState(for:)` produces one for you.
 
 ---
 
-## DFTextField — Validation-Focused Reference
-
-`DFTextField` accepts `DFValidationState` directly. All style and initializer details are in [[Text-Fields-and-Inputs]].
+## DFFieldValidator
 
 ```swift
-// Four initializer signatures — all share the same validationState parameter
-DFTextField("Email", text: $email, validationState: emailState)
-
-DFTextField("Email", text: $email, validationState: emailState) {
-    Image(systemName: "envelope")
-}
-
-DFTextField("Email", text: $email, validationState: emailState) {
-    Image(systemName: "envelope")
-} trailing: {
-    clearButton
+public protocol DFFieldValidator: Sendable {
+    func validate(_ value: String) -> String?
 }
 ```
 
-### Style Variants
+Return `nil` when the value is valid, or the error message when it is not.
 
-| Style | Token | Default |
-|-------|-------|---------|
-| `.outlined` | `DFOutlinedTextFieldStyle` | Yes |
-| `.filled` | `DFFilledTextFieldStyle` | No |
-| `.glass` | `DFGlassTextFieldStyle` | No — iOS 26+ / macOS 26+ |
+### Built-in validators
 
-### Validation Expressions vs. DFFormState
+| Validator | Init | Behavior |
+|---|---|---|
+| `DFRequiredValidator` | `init(message: String = "This field is required")` | Fails when the value is empty after trimming whitespace and newlines |
+| `DFEmailValidator` | `init(message: String = "Enter a valid email address")` | Passes an empty value (pair it with `DFRequiredValidator`); otherwise matches `^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$` |
+| `DFMinLengthValidator` | `init(minLength: Int, message: String? = nil)` | Fails when `value.count < minLength`. Default message: "Must be at least N characters". An empty value fails |
+| `DFMaxLengthValidator` | `init(maxLength: Int, message: String? = nil)` | Fails when `value.count > maxLength`. Default message: "Must be at most N characters" |
+| `DFRegexValidator` | `init(pattern: String, message: String, options: NSRegularExpression.Options = [])` | Passes an empty value; fails when the pattern has no match. `message` has no default. An invalid pattern fails validation with `message` |
 
-Use a computed property for simple, single-field validation. Use `DFFormState` when you need cross-field interaction (e.g., confirm-password matching) or when form-wide `isValid` drives the submit button.
+Each exposes its parameters as `let` properties (`message`, `minLength`, `maxLength`, `pattern`, `options`).
 
 ```swift
-// Simple computed property (adequate for most single-field cases)
-private var emailState: DFValidationState {
-    guard !email.isEmpty else { return .none }
-    return email.contains("@") ? .valid : .error("Enter a valid email address")
+let validators: [any DFFieldValidator] = [
+    DFRequiredValidator(),
+    DFEmailValidator(),
+    DFMinLengthValidator(minLength: 8, message: "Use at least 8 characters"),
+    DFMaxLengthValidator(maxLength: 64),
+    DFRegexValidator(pattern: "^[A-Z]{2}\\d{4}$", message: "Format: two letters and four digits"),
+]
+
+let firstError = validators.compactMap { $0.validate("nope") }.first
+```
+
+### Custom validators
+
+Conform any `Sendable` type to `DFFieldValidator`.
+
+```swift
+struct DFNoSpacesValidator: DFFieldValidator {
+    var message = "Spaces are not allowed"
+
+    func validate(_ value: String) -> String? {
+        value.contains(" ") ? message : nil
+    }
+}
+
+func usernameRules() -> [any DFFieldValidator] {
+    [DFRequiredValidator(), DFMinLengthValidator(minLength: 3), DFNoSpacesValidator()]
 }
 ```
+
+When a field has several validators, `DFFormState` runs them in array order and stops at the first failure, so put the most fundamental rule (usually `DFRequiredValidator`) first.
 
 ---
 
-## DFSecureField — Validation-Focused Reference
+## DFFormState
 
-`DFSecureField` accepts `DFValidationState` identically to `DFTextField`. It adds a show/hide toggle on the trailing edge.
+`@Observable @MainActor public final class DFFormState`. It owns, per field key (a `String`): the current value, the current error, whether the field has been touched, and the validators.
+
+```text
+DFFormState(fields: [String: [any DFFieldValidator]] = [:], initialValues: [String: String] = [:])
+```
+
+Fields passed in `fields` start with the value `""` unless `initialValues` supplies one.
 
 ```swift
-DFSecureField("Password", text: $password, validationState: passwordState)
-DFSecureField("Confirm Password", text: $confirm, validationState: confirmState)
+@MainActor
+func makeForm() -> DFFormState {
+    let form = DFFormState(
+        fields: [
+            "email":    [DFRequiredValidator(), DFEmailValidator()],
+            "password": [DFRequiredValidator(), DFMinLengthValidator(minLength: 8)],
+        ],
+        initialValues: ["email": "jordan@acme.com"]
+    )
+    // Register another field later
+    form.register(field: "name", validators: [DFRequiredValidator()], initialValue: "Jordan")
+    return form
+}
+```
+
+### Properties
+
+| Member | Type | Notes |
+|---|---|---|
+| `values` | `[String: String]` | `private(set)` |
+| `errors` | `[String: String]` | `private(set)`; the current failing message per field |
+| `touched` | `Set<String>` | `private(set)` |
+| `hasAttemptedSubmit` | `Bool` | `private(set)`; becomes `true` the first time `validate()` (all fields) is called |
+| `isValid` | `Bool` | Computed: runs every validator against the current values without changing `errors` or `touched` (handy for enabling a submit button) |
+
+### Methods
+
+| Method | Behavior |
+|---|---|
+| `register(field:validators:initialValue:)` | Adds or replaces a field's validators. `initialValue` (default `""`) is used only if the field has no value yet |
+| `setValue(_:for:markAsTouched:)` | Sets the value. With `markAsTouched: true` (the default) it inserts the field into `touched` and validates it immediately. With `false` it only stores the value |
+| `markTouched(_:)` | Marks the field touched and validates it (call from a blur / focus-lost handler) |
+| `binding(for:)` | `Binding<String>`; reads `values[field, default: ""]` and writes through `setValue(_:for:)`, so typing marks the field touched and validates on every keystroke |
+| `validationState(for:)` | See below |
+| `validate(field:markAsTouched:)` | Validates one field; returns `Bool` (`@discardableResult`). `markAsTouched` defaults to `true` |
+| `validate()` | Sets `hasAttemptedSubmit = true`, validates every registered field, returns `true` only if all pass (`@discardableResult`) |
+
+There is no `reset()` method.
+
+### What `validationState(for:)` returns
+
+- `.error(message)` — the field has an error **and** (it is touched **or** `hasAttemptedSubmit` is true).
+- `.valid` — no error, the field is touched, it has at least one validator, and its value is non-empty.
+- `.none` — anything else (untouched fields, or fields without validators, or empty values with no error).
+
+So untouched fields stay quiet until the user interacts with them or presses submit.
+
+### Sample: submit gating
+
+```swift
+struct SubmitGatingForm: View {
+    @State private var form = DFFormState(fields: [
+        "email": [DFRequiredValidator(), DFEmailValidator()],
+    ])
+
+    var body: some View {
+        VStack(spacing: 16) {
+            DFValidatedTextField("Email", field: "email", form: form, placeholder: "you@example.com")
+
+            DFButton("Continue") {
+                guard form.validate() else { return }
+                print("Submit", form.values["email", default: ""])
+            }
+            .disabled(!form.isValid)
+        }
+    }
+}
 ```
 
 ---
 
 ## DFValidatedTextField
 
-`DFValidatedTextField` is a thin convenience wrapper that connects a field to a `DFFormState` registration. It is the preferred way to render fields when using `DFFormState`.
+A `DFTextField` wired to one `DFFormState` field.
 
-```swift
-public struct DFValidatedTextField: View {
-    public init(
-        _ label:    String,
-        fieldId:    String,
-        formState:  DFFormState,
-        placeholder: String = ""
-    )
-}
+```text
+DFValidatedTextField(_ label: String, field: String, form: DFFormState, placeholder: String = "")
 ```
 
-`DFValidatedTextField` reads the `DFValidationState` for `fieldId` from `formState` automatically — you do not need to pass it manually.
-
----
-
-## DFFieldValidator Protocol
-
-`DFFieldValidator` is the composable validation building block.
+It calls `DFTextField(label, text: form.binding(for: field), placeholder: placeholder, validationState: form.validationState(for: field))`. It does not expose leading/trailing slots or a `validationState:` parameter. It is the only `Validated…` wrapper: for `DFSecureField` or `DFTextArea` use `binding(for:)` and `validationState(for:)` directly.
 
 ```swift
-public protocol DFFieldValidator: Sendable {
-    func validate(_ value: String) -> DFValidationState
-}
-```
+struct SignInForm: View {
+    @State private var form = DFFormState(fields: [
+        "email":    [DFRequiredValidator(), DFEmailValidator()],
+        "password": [DFRequiredValidator(), DFMinLengthValidator(minLength: 8)],
+    ])
 
-### Built-in Validators
+    var body: some View {
+        VStack(spacing: 16) {
+            DFValidatedTextField("Email", field: "email", form: form, placeholder: "you@example.com")
 
-| Validator | Initializer | Behavior |
-|-----------|------------|----------|
-| `DFRequiredValidator` | `DFRequiredValidator(message:)` | `.error` when value is empty |
-| `DFEmailValidator` | `DFEmailValidator(message:)` | `.error` when value is not a valid email |
-| `DFMinLengthValidator` | `DFMinLengthValidator(min:message:)` | `.error` when `count < min` |
-| `DFMaxLengthValidator` | `DFMaxLengthValidator(max:message:)` | `.error` when `count > max` |
-| `DFRegexValidator` | `DFRegexValidator(pattern:message:)` | `.error` when `NSRegularExpression` doesn't match |
+            DFSecureField(
+                "Password",
+                text: form.binding(for: "password"),
+                validationState: form.validationState(for: "password")
+            )
 
-```swift
-let emailValidator   = DFEmailValidator(message: "Enter a valid email address")
-let minLengthVal     = DFMinLengthValidator(min: 8, message: "Must be at least 8 characters")
-let maxLengthVal     = DFMaxLengthValidator(max: 128, message: "Must be 128 characters or fewer")
-let uppercaseVal     = DFRegexValidator(pattern: ".*[A-Z].*", message: "Must contain an uppercase letter")
-let lowercaseVal     = DFRegexValidator(pattern: ".*[a-z].*", message: "Must contain a lowercase letter")
-let digitVal         = DFRegexValidator(pattern: ".*[0-9].*", message: "Must contain a number")
-let specialCharVal   = DFRegexValidator(pattern: ".*[^A-Za-z0-9].*", message: "Must contain a special character")
-let phoneVal         = DFRegexValidator(pattern: #"^\+?[1-9]\d{1,14}$"#, message: "Enter a valid phone number")
-```
-
-### Custom Validators
-
-```swift
-struct UniqueUsernameValidator: DFFieldValidator, Sendable {
-    let existingUsernames: [String]
-
-    func validate(_ value: String) -> DFValidationState {
-        guard !value.isEmpty else { return .none }
-        return existingUsernames.contains(value.lowercased())
-            ? .error("That username is already taken")
-            : .valid
+            DFButton("Sign in") {
+                guard form.validate() else { return }
+                print(form.values["email", default: ""], form.values["password", default: ""])
+            }
+        }
     }
 }
 ```
 
+### Multiline and cross-field rules
+
 ```swift
-struct URLValidator: DFFieldValidator, Sendable {
-    func validate(_ value: String) -> DFValidationState {
-        guard !value.isEmpty else { return .none }
-        guard let url = URL(string: value),
-              url.scheme != nil,
-              url.host != nil
-        else {
-            return .error("Enter a valid URL including https://")
+struct RegistrationForm: View {
+    @State private var form = DFFormState(fields: [
+        "name":     [DFRequiredValidator()],
+        "email":    [DFRequiredValidator(), DFEmailValidator()],
+        "password": [DFRequiredValidator(), DFMinLengthValidator(minLength: 8)],
+        "confirm":  [DFRequiredValidator()],
+        "bio":      [DFMaxLengthValidator(maxLength: 280)],
+    ])
+
+    private var passwordsMatch: Bool {
+        form.values["password", default: ""] == form.values["confirm", default: ""]
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            DFValidatedTextField("Name", field: "name", form: form)
+            DFValidatedTextField("Email", field: "email", form: form)
+
+            DFSecureField(
+                "Password",
+                text: form.binding(for: "password"),
+                validationState: form.validationState(for: "password")
+            )
+
+            // Cross-field rule: derive the state yourself
+            DFSecureField(
+                "Confirm password",
+                text: form.binding(for: "confirm"),
+                validationState: passwordsMatch ? form.validationState(for: "confirm") : .error("Passwords do not match")
+            )
+
+            DFTextArea(
+                "Bio",
+                text: form.binding(for: "bio"),
+                placeholder: "Tell us about yourself",
+                validationState: form.validationState(for: "bio")
+            )
+
+            DFButton("Create account") {
+                guard form.validate(), passwordsMatch else { return }
+            }
+        }
+    }
+}
+```
+
+---
+
+## Validating without DFFormState
+
+For a single field you can skip `DFFormState` and compute a `DFValidationState` yourself. Validators are plain values, so you can call them directly:
+
+```swift
+struct InlineValidation: View {
+    @State private var email = ""
+
+    private var state: DFValidationState {
+        if email.isEmpty { return .none }
+        let validators: [any DFFieldValidator] = [DFEmailValidator()]
+        for validator in validators {
+            if let message = validator.validate(email) { return .error(message) }
         }
         return .valid
     }
-}
-```
-
-```swift
-struct PasswordStrengthValidator: DFFieldValidator, Sendable {
-    func validate(_ value: String) -> DFValidationState {
-        guard !value.isEmpty else { return .none }
-        var score = 0
-        if value.count >= 8           { score += 1 }
-        if value.range(of: "[A-Z]", options: .regularExpression) != nil { score += 1 }
-        if value.range(of: "[0-9]", options: .regularExpression) != nil { score += 1 }
-        if value.range(of: "[^A-Za-z0-9]", options: .regularExpression) != nil { score += 1 }
-        return score < 3
-            ? .error("Password too weak — add uppercase, numbers, or symbols")
-            : .valid
-    }
-}
-```
-
-### Combining Validators
-
-`DFFormState` accepts an array of validators per field and runs them in order, stopping at the first `.error`.
-
-```swift
-formState.register(
-    fieldId: "password",
-    validators: [
-        DFRequiredValidator(message: "Password is required"),
-        DFMinLengthValidator(min: 8, message: "Must be at least 8 characters"),
-        PasswordStrengthValidator(),
-    ]
-)
-```
-
-To combine two validators into a single one:
-
-```swift
-struct CombinedValidator: DFFieldValidator, Sendable {
-    let validators: [any DFFieldValidator]
-
-    func validate(_ value: String) -> DFValidationState {
-        for validator in validators {
-            let result = validator.validate(value)
-            if case .error = result { return result }
-        }
-        return value.isEmpty ? .none : .valid
-    }
-}
-```
-
----
-
-## DFFormState
-
-`DFFormState` is an `@Observable` class that coordinates multi-field forms. It maintains a dictionary of field values, validation states, and touched states. The `isValid` property is `true` only when all registered fields are in the `.valid` state.
-
-### Initialization
-
-```swift
-@State private var loginForm = DFFormState()
-```
-
-Or with initial values:
-
-```swift
-@State private var editForm = DFFormState(initialValues: [
-    "displayName": user.displayName,
-    "email":       user.email,
-    "bio":         user.bio ?? "",
-])
-```
-
-### Field Registration
-
-Register fields before using them. Registration happens in `.onAppear` or directly in the view body when using `DFValidatedTextField`.
-
-```swift
-loginForm.register(
-    fieldId:    "email",
-    validators: [
-        DFRequiredValidator(message: "Email is required"),
-        DFEmailValidator(message: "Enter a valid email address"),
-    ]
-)
-
-loginForm.register(
-    fieldId:    "password",
-    validators: [
-        DFRequiredValidator(message: "Password is required"),
-        DFMinLengthValidator(min: 8, message: "Must be at least 8 characters"),
-    ]
-)
-```
-
-### Validation Lifecycle
-
-| Method | Description |
-|--------|-------------|
-| `formState.touch(fieldId:)` | Mark a field as touched. Run its validators. |
-| `formState.touchAll()` | Mark all fields as touched and run all validators. |
-| `formState.validate()` | Run all validators; returns `true` if all pass. |
-| `formState.reset()` | Clear all values, states, and touched flags. |
-
-Typically, call `touchAll()` on submit-button tap before checking `isValid`:
-
-```swift
-DFButton("Create Account") {
-    if formState.validate() {
-        createAccount(formState.values)
-    }
-}
-.disabled(!formState.isValid)
-```
-
-### Generating Bindings
-
-```swift
-DFTextField("Email", text: formState.binding(for: "email"))
-
-// Or let DFValidatedTextField handle it
-DFValidatedTextField("Email", fieldId: "email", formState: formState)
-```
-
-### Full API Reference
-
-| Property/Method | Type | Description |
-|----------------|------|-------------|
-| `isValid` | `Bool` | `true` when all registered fields are `.valid` |
-| `values` | `[String: String]` | Current value for each field ID |
-| `states` | `[String: DFValidationState]` | Current validation state per field ID |
-| `register(fieldId:validators:)` | `Void` | Register a field and its validators |
-| `binding(for:)` | `Binding<String>` | Two-way binding that triggers validation on change |
-| `state(for:)` | `DFValidationState` | Current state for a specific field |
-| `touch(fieldId:)` | `Void` | Marks field as touched and validates it |
-| `touchAll()` | `Void` | Marks all fields as touched and validates all |
-| `validate()` | `Bool` | Validates all fields; returns `isValid` |
-| `reset()` | `Void` | Clears all values and resets all states to `.none` |
-| `setValue(_:for:)` | `Void` | Programmatically set a field value |
-
----
-
-## Complete Form Examples
-
-### 1. Login Form
-
-```swift
-import SwiftUI
-import DesignFoundation
-
-struct LoginView: View {
-    @State private var form = DFFormState()
-    @State private var isSubmitting = false
-    @State private var loginError: String? = nil
 
     var body: some View {
-        VStack(spacing: 24) {
-            DFText("Sign In", style: .title)
-
-            VStack(spacing: 16) {
-                DFValidatedTextField("Email", fieldId: "email", formState: form, placeholder: "you@example.com")
-                DFValidatedTextField("Password", fieldId: "password", formState: form, placeholder: "Password")
-                // Note: DFSecureField variant:
-                // DFSecureField("Password", text: form.binding(for: "password"), validationState: form.state(for: "password"))
-            }
-
-            if let error = loginError {
-                DFText(error, style: .caption)
-                    .foregroundColor(theme.colors.error)
-            }
-
-            DFButton(isSubmitting ? "Signing in…" : "Sign In", isLoading: isSubmitting) {
-                submit()
-            }
-            .frame(maxWidth: .infinity)
-            .disabled(!form.isValid || isSubmitting)
-
-            DFButton("Forgot password?") { resetPassword() }
-                .dfButtonStyle(.ghost)
-        }
-        .padding(theme.spacing.xl)
-        .onAppear { registerFields() }
+        DFTextField("Email", text: $email, validationState: state)
     }
-
-    private func registerFields() {
-        form.register(fieldId: "email",    validators: [DFRequiredValidator(), DFEmailValidator()])
-        form.register(fieldId: "password", validators: [DFRequiredValidator(), DFMinLengthValidator(min: 8)])
-    }
-
-    private func submit() {
-        guard form.validate() else { return }
-        isSubmitting = true
-        Task {
-            do {
-                try await AuthService.signIn(email: form.values["email"]!, password: form.values["password"]!)
-            } catch {
-                loginError = error.localizedDescription
-            }
-            isSubmitting = false
-        }
-    }
-
-    private func resetPassword() { /* navigate */ }
-
-    @Environment(\.dfTheme) private var theme
-}
-```
-
-### 2. Registration Form
-
-```swift
-struct RegistrationView: View {
-    @State private var form = DFFormState()
-    @Environment(\.dfTheme) private var theme
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                DFText("Create Account", style: .title)
-
-                DFValidatedTextField("Display name",      fieldId: "name",     formState: form)
-                DFValidatedTextField("Email address",     fieldId: "email",    formState: form, placeholder: "you@example.com")
-                DFValidatedTextField("Username",          fieldId: "username", formState: form, placeholder: "@handle")
-
-                // Password with secure field and manual binding
-                DFSecureField(
-                    "Password",
-                    text: form.binding(for: "password"),
-                    validationState: form.state(for: "password")
-                )
-
-                DFSecureField(
-                    "Confirm password",
-                    text: form.binding(for: "confirm"),
-                    validationState: form.state(for: "confirm")
-                )
-
-                DFButton("Create Account") {
-                    if form.validate() { createAccount() }
-                }
-                .frame(maxWidth: .infinity)
-                .disabled(!form.isValid)
-            }
-            .padding(theme.spacing.xl)
-        }
-        .onAppear { registerFields() }
-    }
-
-    private func registerFields() {
-        form.register(fieldId: "name",     validators: [DFRequiredValidator(message: "Name is required")])
-        form.register(fieldId: "email",    validators: [DFRequiredValidator(), DFEmailValidator()])
-        form.register(fieldId: "username", validators: [
-            DFRequiredValidator(),
-            DFMinLengthValidator(min: 3, message: "At least 3 characters"),
-            DFMaxLengthValidator(max: 20, message: "20 characters maximum"),
-            DFRegexValidator(pattern: "^[a-z0-9_]+$", message: "Lowercase letters, numbers, and underscores only"),
-        ])
-        form.register(fieldId: "password", validators: [
-            DFRequiredValidator(),
-            DFMinLengthValidator(min: 8),
-            PasswordStrengthValidator(),
-        ])
-        form.register(fieldId: "confirm", validators: [
-            DFRequiredValidator(message: "Please confirm your password"),
-            MatchesFieldValidator(fieldId: "password", form: form, message: "Passwords don't match"),
-        ])
-    }
-
-    private func createAccount() { /* … */ }
-}
-
-struct MatchesFieldValidator: DFFieldValidator, Sendable {
-    let fieldId: String
-    let form: DFFormState
-    let message: String
-
-    func validate(_ value: String) -> DFValidationState {
-        guard !value.isEmpty else { return .none }
-        return value == form.values[fieldId] ? .valid : .error(message)
-    }
-}
-```
-
-### 3. Profile Edit Form
-
-```swift
-struct ProfileEditView: View {
-    let user: User
-    @State private var form: DFFormState
-    @Environment(\.dfTheme) private var theme
-
-    init(user: User) {
-        self.user = user
-        _form = State(initialValue: DFFormState(initialValues: [
-            "displayName": user.displayName,
-            "bio":         user.bio ?? "",
-            "website":     user.website ?? "",
-            "location":    user.location ?? "",
-        ]))
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                DFCard {
-                    VStack(spacing: 16) {
-                        DFText("Profile Information", style: .headline)
-
-                        DFValidatedTextField("Display name", fieldId: "displayName", formState: form)
-                        DFValidatedTextField("Bio",          fieldId: "bio",         formState: form, placeholder: "Tell the world about yourself")
-                        DFValidatedTextField("Website",      fieldId: "website",     formState: form, placeholder: "https://")
-                        DFValidatedTextField("Location",     fieldId: "location",    formState: form, placeholder: "City, Country")
-                    }
-                }
-
-                HStack(spacing: 12) {
-                    DFButton("Cancel") { dismiss() }
-                        .dfButtonStyle(.outlined)
-
-                    DFButton("Save Changes") {
-                        if form.validate() { saveProfile() }
-                    }
-                    .disabled(!form.isValid)
-                }
-            }
-            .padding(theme.spacing.lg)
-        }
-        .onAppear { registerFields() }
-    }
-
-    private func registerFields() {
-        form.register(fieldId: "displayName", validators: [
-            DFRequiredValidator(message: "Display name is required"),
-            DFMaxLengthValidator(max: 50, message: "50 characters maximum"),
-        ])
-        form.register(fieldId: "bio", validators: [
-            DFMaxLengthValidator(max: 280, message: "Bio must be 280 characters or fewer"),
-        ])
-        form.register(fieldId: "website", validators: [
-            URLValidator(),
-        ])
-        form.register(fieldId: "location", validators: [
-            DFMaxLengthValidator(max: 100, message: "100 characters maximum"),
-        ])
-    }
-
-    private func saveProfile() { /* persist */ }
-    private func dismiss()     { /* navigate back */ }
 }
 ```
 
 ---
 
-## Validation Patterns
+## Patterns
 
-### When to Validate
-
-| Trigger | Pattern |
-|---------|---------|
-| User tabs out of a field | `.onChange` on focus + `form.touch(fieldId:)` |
-| User types into a field | Real-time via `DFFormState`'s binding |
-| User taps submit | `form.validate()` — marks all fields as touched |
-| Async check (e.g., unique username) | Debounce in a `Task` + `form.setValue` + manual state update |
-
-### Avoiding Annoyance
-
-- Show `.error` only after the user has interacted with the field (check `form.isTouched(fieldId:)`)
-- Don't show password strength errors until the user has left the field
-- For username uniqueness checks, debounce by at least 500 ms
-
-### Accessible Error Messaging
-
-`DFValidatedTextField` and the `validationState` parameter on `DFTextField`/`DFSecureField` automatically:
-
-1. Apply `.accessibilityValue` with the error string
-2. Set `.accessibilityHint` to prompt the user to correct the field
-3. Move VoiceOver focus to the first invalid field when `touchAll()` is called
+- **When to show errors.** Use `binding(for:)` (validates as the user types) with `validationState(for:)` — the error only appears once the field is touched or a submit was attempted. To validate only when a field loses focus, use `setValue(_:for:markAsTouched: false)` while typing and call `markTouched(_:)` on blur.
+- **Gating a submit button.** Either disable the button with `form.isValid` (no side effects; note the user then gets no feedback about which field blocks submission), or leave it enabled and call `form.validate()` in the action to surface every error at once.
+- **Accessibility.** Error text is a normal `Text` under the field, so VoiceOver reads it after the field's label. Make messages actionable ("Enter a valid email address") rather than terse.
 
 ---
 
-*See also: [[Text-Fields-and-Inputs]] · [[Buttons]] · [[Overlays-and-Feedback]] · [[Layout]] · [[Getting-Started]]*
+See also: [[Text-Fields-and-Inputs]], [[Controls]], [[Buttons]].
