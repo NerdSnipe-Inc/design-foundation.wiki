@@ -1,8 +1,6 @@
 # DFButton
 
-`DFButton` is DesignFoundation's interactive button component. It wraps a label string, an optional semantic role, and an action closure into a fully-themed, press-animated, accessibility-compliant button. Five built-in styles cover the full range of visual emphasis; the style system is open for extension.
-
-**Import**
+`DFButton` is DesignFoundation's button component. It wraps a native SwiftUI `Button` around a `String` label, an optional `DFButtonRole`, and an action closure, and draws it with the active `DFButtonStyle`. Four built-in styles ship on every platform, plus a Liquid Glass style for iOS/macOS 26+.
 
 ```swift
 import DesignFoundation
@@ -15,301 +13,271 @@ import DesignFoundation
 ## Quick Start
 
 ```swift
-DFButton("Save Changes") { save() }
+import SwiftUI
+import DesignFoundation
+
+struct SaveRow: View {
+    var body: some View {
+        HStack {
+            DFButton("Cancel", style: .outlined) { }
+            DFButton("Save") { }
+        }
+    }
+}
 ```
 
-That one line renders a filled, themed button with a press animation, the correct label typography, disabled-state handling, and VoiceOver support.
+With no style set, `DFButton` uses `.filled` (the default of the `dfButtonStyle` environment key).
 
 ---
 
 ## Initializer Reference
 
-```swift
-public init(
-    _ label: String,
-    role: DFButtonRole? = nil,
-    action: @escaping () -> Void
-)
+`DFButton` has exactly two initializers (`Sources/DesignFoundation/Primitives/Button/DFButton.swift`):
+
+```text
+DFButton(_ label: String, role: DFButtonRole? = nil, action: @escaping () -> Void)
+
+DFButton<S: DFButtonStyle & Sendable>(_ label: String, style: S, role: DFButtonRole? = nil, action: @escaping () -> Void)
 ```
 
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `label` | `String` | required | Visible button text. Also used verbatim as the VoiceOver accessibility label. |
-| `role` | `DFButtonRole?` | `nil` | Semantic role. `.destructive` substitutes `theme.colors.destructive` for the accent color across all styles and adds a "Destructive action" VoiceOver hint. `.cancel` carries semantic meaning only — no visual change. |
-| `action` | `@escaping () -> Void` | required | Closure executed on tap. Suppressed automatically when the button is disabled. |
+There is no `icon:`, `isLoading:`, `fullWidth:` or `size:` parameter. For an icon, a spinner, or any custom content, use a native `Button` with `.buttonStyle(.df(_:role:))` (see [Branding a native Button](#branding-a-native-button)).
+
+`DFButtonRole` has two cases: `.destructive` and `.cancel`. Only `.destructive` changes the drawing (destructive color, plus the accessibility hint "Destructive action"); `.cancel` renders like a role-less button.
 
 ---
 
 ## Applying a Style
 
+Set a style for a whole subtree with the `.dfButtonStyle(_:)` modifier (it writes the `\.dfButtonStyle` environment value), or pass `style:` to a single button. An explicit `style:` wins over the environment.
+
 ```swift
-// Apply to a single button
-DFButton("Cancel") { dismiss() }
-    .dfButtonStyle(.outlined)
+import SwiftUI
+import DesignFoundation
 
-// Apply to a container — all child DFButtons inherit
-VStack {
-    DFButton("Option A") { selectA() }
-    DFButton("Option B") { selectB() }
+struct StyleScopes: View {
+    var body: some View {
+        VStack {
+            // Every DFButton in this container is outlined
+            VStack {
+                DFButton("Cancel") { }
+                DFButton("Later") { }
+            }
+            .dfButtonStyle(.outlined)
+
+            // One-off style, overriding the environment
+            DFButton("Open", style: .ghost) { }
+            DFButton("Delete", style: .ghost, role: .destructive) { }
+        }
+    }
 }
-.dfButtonStyle(.tinted)
 ```
-
-The default style when no modifier is applied is `.filled`.
 
 ---
 
 ## Style Variants
 
-### Filled — `.filled`
+| Style | Static member | Type | Availability |
+|---|---|---|---|
+| Filled (default) | `.filled` | `DFFilledButtonStyle` | all |
+| Outlined | `.outlined` | `DFOutlinedButtonStyle` | all |
+| Ghost | `.ghost` | `DFGhostButtonStyle` | all |
+| Tinted | `.tinted` | `DFTintedButtonStyle` | all |
+| Glass | `.glass` | `DFGlassButtonStyle` | `@available(iOS 26, macOS 26, *)` |
 
-The highest-emphasis style. A solid colored background with white text. Use for the single primary action on a screen.
+- **Filled** — `interactiveFill` background (`destructive` for the destructive role), white label, `radius.md` corners. Pressed: 75% opacity and a 0.97 scale. Disabled: `interactiveDisabled` fill and `textDisabled` label.
+- **Outlined** — 1.5 pt stroke and label in `primary` (`destructive` for the destructive role); no fill. Disabled: 50% opacity, `border` stroke.
+- **Ghost** — label only, in `primary` or `destructive`; pressed 60% opacity, disabled 50%.
+- **Tinted** — label in `primary` (or `destructive`) on a 15% tint of that color (25% while pressed).
+- **Glass** — `textPrimary` label on `theme.materials.elevatedMaterial` with a hairline white stroke. If `theme.materials.preferLiquidGlass` is `false` it uses the flat `surface` color and no stroke instead.
 
-- Background: `theme.colors.interactiveFill` (normal) → opacity 0.75 (pressed) → `theme.colors.interactiveDisabled` (disabled)
-- Foreground: `Color.white` (normal) → `theme.colors.textDisabled` (disabled)
-- Press effect: scale 0.97 + background opacity 0.75, animated at `theme.animation.fast`
+All styles read `theme.components.button` (`DFButtonTokens`: `cornerRadius`, `horizontalPadding`, `verticalPadding`, `labelStyle`), falling back to `radius.md`, `spacing.lg`, `spacing.md` and `typography.label`. Ghost has no background, so it ignores `cornerRadius`.
 
-```swift
-DFButton("Create Account") { createAccount() }
+### Glass availability
 
-DFButton("Delete Project", role: .destructive) { deleteProject() }
-    .dfButtonStyle(.filled)
-```
-
----
-
-### Outlined — `.outlined`
-
-A 1.5 pt stroke border with no fill. Use for secondary actions alongside a filled primary button.
-
-- Border: 1.5 pt `theme.colors.primary` (normal) → `theme.colors.border` (disabled)
-- Foreground: `theme.colors.primary` (normal) → `theme.colors.textDisabled` (disabled)
+`.glass` is declared `@available(iOS 26, macOS 26, *)`. It is not a silent fallback: on iOS 18 / macOS 15 you must gate the call yourself.
 
 ```swift
-DFButton("Cancel") { dismiss() }
-    .dfButtonStyle(.outlined)
+import SwiftUI
+import DesignFoundation
 
-DFButton("Remove Member", role: .destructive) { removeMember() }
-    .dfButtonStyle(.outlined)
-```
-
----
-
-### Ghost — `.ghost`
-
-Text and padding only — no background, no border. The lowest emphasis style, for tertiary actions or inline textual links.
-
-- Foreground: `theme.colors.primary` (normal) → `theme.colors.textDisabled` (disabled)
-- Press effect: overall opacity drops to 0.6
-
-```swift
-DFButton("Learn more") { openURL(learnMoreURL) }
-    .dfButtonStyle(.ghost)
-
-DFButton("Skip for now") { skip() }
-    .dfButtonStyle(.ghost)
-```
-
----
-
-### Tinted — `.tinted`
-
-A translucent, color-tinted background. Sits between filled and outlined in visual weight.
-
-- Background fill: `theme.colors.primary.opacity(0.15)` (normal) → `0.25` (pressed)
-- Foreground: `theme.colors.primary` (normal)
-
-```swift
-DFButton("Add to Favorites") { favorite() }
-    .dfButtonStyle(.tinted)
-```
-
----
-
-### Glass — `.glass` (iOS 26+, macOS 26+)
-
-A vibrancy-backed material button for use over images, blurred panels, or layered surfaces.
-
-- Background: `.regularMaterial`
-- Foreground: `theme.colors.textPrimary`
-- Press effect: scale 0.97
-
-```swift
-if #available(iOS 26, macOS 26, *) {
-    DFButton("Open") { openPhoto() }
-        .dfButtonStyle(.glass)
+struct GlassAware: View {
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            DFButton("Continue", style: .glass) { }
+        } else {
+            DFButton("Continue", style: .tinted) { }
+        }
+    }
 }
 ```
+
+See [[Liquid-Glass]].
 
 ---
 
 ## Button Roles
 
-| Role | Visual effect | VoiceOver hint |
-|---|---|---|
-| `.destructive` | Substitutes `theme.colors.destructive` for the primary color in every built-in style | "Destructive action" |
-| `.cancel` | No visual change | No hint |
-| `nil` (default) | Primary theme color everywhere | No hint |
-
 ```swift
-DFButton("Delete Account", role: .destructive) { deleteAccount() }
-DFButton("Remove", role: .destructive) { remove() }
-    .dfButtonStyle(.outlined)
-DFButton("Cancel", role: .cancel) { dismiss() }
-    .dfButtonStyle(.outlined)
+import SwiftUI
+import DesignFoundation
+
+struct Roles: View {
+    var body: some View {
+        VStack {
+            DFButton("Delete account", role: .destructive) { }
+            DFButton("Remove", style: .outlined, role: .destructive) { }
+            DFButton("Dismiss", style: .ghost, role: .cancel) { }
+        }
+    }
+}
 ```
 
 ---
 
 ## Disabled State
 
+The style reads `@Environment(\.isEnabled)` through the button style, so the standard SwiftUI `.disabled(_:)` modifier works.
+
 ```swift
-DFButton("Continue") { advance() }
-    .disabled(!formIsValid)
+import SwiftUI
+import DesignFoundation
+
+struct SubmitForm: View {
+    @State private var name = ""
+
+    var body: some View {
+        DFButton("Submit") { }
+            .disabled(name.isEmpty)
+    }
+}
 ```
-
-**Disabled appearances by style:**
-
-| Style | Background | Foreground |
-|---|---|---|
-| Filled | `theme.colors.interactiveDisabled` | `theme.colors.textDisabled` |
-| Outlined | None; border at 50% opacity | `theme.colors.textDisabled` at 50% |
-| Ghost | None | `theme.colors.textDisabled` at 50% |
-| Tinted | `theme.colors.interactiveDisabled` | `theme.colors.textDisabled` |
-| Glass | `.regularMaterial` at 50% | `theme.colors.textDisabled` |
 
 ---
 
 ## Full-Width Buttons
 
+`DFButton` takes a `String` label and draws it content-sized. To make the fill span the container, brand a native `Button` whose label uses `frame(maxWidth: .infinity)` (the style's padding and background wrap that label):
+
 ```swift
-DFButton("Sign In") { signIn() }
-    .frame(maxWidth: .infinity)
+import SwiftUI
+import DesignFoundation
+
+struct FullWidth: View {
+    var body: some View {
+        Button {
+        } label: {
+            Text("Continue").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.df(.filled))
+    }
+}
+```
+
+---
+
+## Branding a native Button
+
+`ButtonStyle.df(_:role:)` (a static member on `ButtonStyle where Self == DFBrandedButtonStyle`) applies any DF style to a native `Button`, keeping its real content — icons, `Label`, custom layouts.
+
+```swift
+import SwiftUI
+import DesignFoundation
+
+struct IconButtons: View {
+    var body: some View {
+        VStack {
+            Button {
+            } label: {
+                Label("Save", systemImage: "checkmark")
+            }
+            .buttonStyle(.df(.outlined))
+
+            Button {
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .buttonStyle(.df(.filled, role: .destructive))
+        }
+    }
+}
+```
+
+A loading state has no built-in support; compose it yourself:
+
+```swift
+import SwiftUI
+import DesignFoundation
+
+struct LoadingButton: View {
+    @State private var isLoading = false
+
+    var body: some View {
+        Button {
+            isLoading = true
+        } label: {
+            HStack {
+                if isLoading { ProgressView() }
+                Text("Save")
+            }
+        }
+        .buttonStyle(.df(.filled))
+        .disabled(isLoading)
+    }
+}
 ```
 
 ---
 
 ## Accessibility
 
-| Feature | What is applied |
-|---|---|
-| VoiceOver label | `.accessibilityLabel(label)` — the `label` string |
-| Trait | `.accessibilityAddTraits(.isButton)` |
-| Destructive hint | `.accessibilityHint("Destructive action")` when `role == .destructive` |
-| Reduced Motion | Scale animations suppressed when Reduce Motion is enabled |
-
----
-
-## Code Examples
-
-### Paired Primary and Secondary
-
-```swift
-HStack(spacing: theme.spacing.md) {
-    DFButton("Cancel") { onCancel() }
-        .dfButtonStyle(.outlined)
-    DFButton("Confirm") { onConfirm() }
-        .dfButtonStyle(.filled)
-}
-```
-
-### Full-Width Onboarding Screen
-
-```swift
-VStack(spacing: theme.spacing.md) {
-    DFButton("Create Free Account") { createAccount() }
-        .frame(maxWidth: .infinity)
-
-    DFButton("I already have an account") { signIn() }
-        .frame(maxWidth: .infinity)
-        .dfButtonStyle(.outlined)
-
-    DFButton("Continue as Guest") { continueAsGuest() }
-        .frame(maxWidth: .infinity)
-        .dfButtonStyle(.ghost)
-}
-.padding(.horizontal, theme.spacing.xl)
-```
-
-### Destructive Confirm Dialog Pattern
-
-```swift
-DFButton("Delete My Account", role: .destructive) {
-    showDeleteConfirmation = true
-}
-.dfButtonStyle(.outlined)
-.dfAlert(
-    isPresented: $showDeleteConfirmation,
-    alert: DFAlert(
-        title: "Delete your account?",
-        message: "All projects, settings, and data will be permanently removed.",
-        actions: [
-            DFAlertAction(title: "Cancel", role: .cancel) { },
-            DFAlertAction(title: "Delete Account", role: .destructive) {
-                deleteAccount()
-            },
-        ]
-    )
-)
-```
+- The button is a real SwiftUI `Button`, so VoiceOver, keyboard focus and `.disabled` behave natively; the label text is the accessibility label.
+- The destructive role adds the accessibility hint "Destructive action".
+- The press animation (scale/opacity) is suppressed when Reduce Motion is on (`isPressed` is forced to `false` in `DFBrandedButtonStyle`).
 
 ---
 
 ## Custom Button Styles
 
-```swift
-public protocol DFButtonStyle {
-    associatedtype Body: View
-    @ViewBuilder func makeBody(configuration: DFButtonStyleConfiguration) -> Body
-}
-```
-
-`DFButtonStyleConfiguration` exposes:
-
-| Property | Type | Description |
-|---|---|---|
-| `label` | `AnyView` | The rendered label |
-| `isPressed` | `Bool` | `true` during an active press |
-| `isDisabled` | `Bool` | Mirrors `@Environment(\.isEnabled)` |
-| `role` | `DFButtonRole?` | `.destructive`, `.cancel`, or `nil` |
-| `theme` | `DFTheme` | The active theme |
+Conform to `DFButtonStyle` and implement `makeBody(configuration:)`. `DFButtonStyleConfiguration` exposes `label: AnyView`, `isPressed`, `isDisabled`, `role: DFButtonRole?` and `theme: DFTheme`. To pass it to `.dfButtonStyle(_:)` or `style:` the type must also be `Sendable`.
 
 ```swift
-struct CapsuleButtonStyle: DFButtonStyle, Sendable {
+import SwiftUI
+import DesignFoundation
+
+struct DFCapsuleButtonStyle: DFButtonStyle, Sendable {
     func makeBody(configuration: DFButtonStyleConfiguration) -> some View {
-        let theme = configuration.theme
-        let color = configuration.role == .destructive
-            ? theme.colors.destructive
-            : theme.colors.primary
-
         configuration.label
-            .font((theme.components.button.labelStyle ?? theme.typography.label).font)
-            .foregroundStyle(configuration.isDisabled ? theme.colors.textDisabled : Color.white)
-            .padding(.horizontal, theme.spacing.xl)
-            .padding(.vertical, theme.spacing.sm)
-            .background(
-                Capsule().fill(configuration.isDisabled
-                               ? theme.colors.interactiveDisabled
-                               : color.opacity(configuration.isPressed ? 0.8 : 1.0))
-            )
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+            .font(configuration.theme.typography.label.font)
+            .foregroundStyle(.white)
+            .padding(.horizontal, configuration.theme.spacing.lg)
+            .padding(.vertical, configuration.theme.spacing.sm)
+            .background(Capsule().fill(configuration.role == .destructive
+                ? configuration.theme.colors.destructive
+                : configuration.theme.colors.primary))
+            .opacity(configuration.isDisabled ? 0.5 : (configuration.isPressed ? 0.8 : 1))
     }
 }
 
-extension DFButtonStyle where Self == CapsuleButtonStyle {
-    static var capsule: CapsuleButtonStyle { CapsuleButtonStyle() }
+extension DFButtonStyle where Self == DFCapsuleButtonStyle {
+    static var capsule: DFCapsuleButtonStyle { DFCapsuleButtonStyle() }
 }
 
-DFButton("Subscribe") { subscribe() }
-    .dfButtonStyle(.capsule)
+struct CapsuleDemo: View {
+    var body: some View {
+        DFButton("Buy") { }
+            .dfButtonStyle(.capsule)
+    }
+}
 ```
+
+`AnyDFButtonStyle` is the type-erased wrapper stored in the environment. See [[Style-System]] for the shared style pattern.
 
 ---
 
 ## Related Pages
 
-- [[Getting-Started]] — Package installation, scene root setup
-- [[Theming]] — Complete token reference and theme presets
-- [[Overlays-and-Feedback]] — `DFAlert`, `DFToastQueue`, `DFModal`, `DFSheet`
-- [[Text-Fields-and-Inputs]] — `DFTextField`, `DFSecureField`, `DFValidatedTextField`
+- [[Getting-Started]] — installation and scene root setup
+- [[Theming]] — token reference and presets
+- [[Style-System]] — the style protocol pattern
+- [[Overlays-and-Feedback]] — alerts, toasts, modals and sheets
+- [[Text-Fields-and-Inputs]] — text inputs
