@@ -10,6 +10,13 @@ All notable changes to DesignFoundation are documented here. The format follows 
 
 ---
 
+## [1.7.1]
+
+### Fixed
+- **Popups now build on Xcode 16 / Swift 6.0**, the minimum this package documents. 1.7.0 referenced the iOS/macOS 26 SDK's `Glass` type and a struct `nonisolated(unsafe) let`, neither of which the Xcode 16 toolchain accepts, so 1.7.0 did not compile there. The Liquid Glass path is now compiled only with the Xcode 26 SDK, and older toolchains draw `.glass` popups and toasts with the frosted appearance. No API changes. Use 1.7.1 or later; DesignFoundationPro 2.3.0 requires it.
+
+---
+
 ## [1.7.0]
 
 This release turns the popup engine into a full surface system: styled popups, a bottom-sheet kind, ready-made popup cards, and styled toasts with titles and actions.

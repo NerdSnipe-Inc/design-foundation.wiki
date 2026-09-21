@@ -2,7 +2,7 @@
 
 DesignFoundation Pro builds on the free [[Popups]] engine (`.dfPopup`, `DFPopupConfiguration`, `DFPopupStyle`, `DFPopupCard`, `DFPopupBackdrop`) with unified overlay / sheet / window presentation, dismiss reasons, keyboard handling, scrims, motion presets, a scroll popup, a priority queue, and a set of finished rich popups and toasts. These are modifiers and a coordinator object, not constructible views.
 
-**Requires DesignFoundationPro 2.3.0 or later, which requires DesignFoundation 1.7.0 or later.** `import DesignFoundationPro` re-exports the free package.
+**Requires DesignFoundationPro 2.3.0 or later, which requires DesignFoundation 1.7.1 or later.** `import DesignFoundationPro` re-exports the free package.
 
 **See it in motion:** every feature below has a real Simulator recording on the [Pro popups section of the docs site](https://nerdsnipe-inc.github.io/design-foundation/pro/#popups).
 
