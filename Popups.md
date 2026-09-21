@@ -218,7 +218,7 @@ struct ToastExample: View {
 
 ### Toast styles
 
-`.default` (upgraded), `.tinted`, `.filled`, `.inverse`, `.frosted`, `.glass` (iOS/macOS 26+), `.banner` (full-width, flush to the edge, severity stripe) and `.compact`. A style's `layout` (`DFToastLayout`: `.floating` by default, `.flush` for `.banner`) decides whether the toast is drawn as a floater or a flush toast.
+`.default`, `.tinted`, `.filled`, `.inverse`, `.frosted`, `.glass` (iOS/macOS 26+), `.banner` (full-width, flush to the edge, severity stripe) and `.compact`. A style's `layout` (`DFToastLayout`: `.floating` by default, `.flush` for `.banner`) decides whether the toast is drawn as a floater or a flush toast.
 
 Style the toast layer with `.dfToast(style:)`. The same ordering rule as popups applies:
 

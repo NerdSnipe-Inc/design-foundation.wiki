@@ -116,8 +116,10 @@ struct MotionExample: View {
     }
 }
 
-let bouncy = DFPopupConfiguration.floater(position: .bottom)
-    .motion(.bouncy, enterFrom: .bottom, exitTo: .trailing)
+struct BouncyConfiguration {
+    static let bouncy = DFPopupConfiguration.floater(position: .bottom)
+        .motion(.bouncy, enterFrom: .bottom, exitTo: .trailing)
+}
 ```
 
 `DFPopupHaptic` offers `.light`, `.medium`, `.selection`, `.success`, `.warning` and `.error`: `DFPopupHaptic.success.play()`. It uses UIKit generators on iOS, a generic trackpad haptic on macOS, and is a no-op on visionOS.

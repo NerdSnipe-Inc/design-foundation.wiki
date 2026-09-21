@@ -1,599 +1,229 @@
 # Overlays and Feedback
 
-DesignFoundation ships six overlay and feedback components: `DFModal`, `DFSheet`, `DFPopover`, `DFTooltip`, `DFAlert`, and `DFToast`. Each one is platform-adaptive, theme-aware, and follows the same style protocol pattern as the rest of the library.
+DesignFoundation ships seven presentation modifiers built on native SwiftUI presentation, plus a themed popup engine and an alert and toast layer:
 
-**Related pages:** [[Getting-Started]] · [[Theming]] · [[Buttons]] · [[Forms-and-Validation]]
+| Modifier | What it presents | Built on |
+|---|---|---|
+| `.dfModal(isPresented:onDismiss:content:)` | Dialog-style modal | SwiftUI `.sheet` |
+| `.dfFullscreenModal(isPresented:onDismiss:content:)` | Full-screen modal | `.fullScreenCover` on iOS/visionOS, `.sheet` on macOS |
+| `.dfSheet(isPresented:onDismiss:content:)` | Bottom sheet with detents | SwiftUI `.sheet` |
+| `.dfPopover(isPresented:attachmentAnchor:arrowEdge:content:)` | Anchored popover | SwiftUI `.popover` |
+| `.dfTooltip(_:delay:placement:)` | Hint bubble | Long-press overlay on iOS/visionOS, `.help` on macOS |
+| `.dfCommandPalette(isPresented:items:placeholder:onSelect:)` | Searchable command palette | Overlay |
+| `.dfImageGallery(isPresented:images:initialIndex:)` | Swipeable full-screen image viewer | `.fullScreenCover` on iOS/visionOS, `.sheet` on macOS |
 
----
+None of these is a constructible view: each is a `View` modifier. There is no `DFModal(isPresented:)`, `DFSheet(...)`, `DFPopover(...)` or `DFTooltip(...)` initializer. Alerts and toasts are covered in [[Alerts-and-Toasts]]; the free popup engine (`.dfPopup`) is covered in [[Popups]] and its Pro extensions in [[Advanced-Popups]].
 
-## DFModal
+All of them read the active `DFTheme` and a style from the environment. Each overlay has its own style protocol (`DFModalStyle`, `DFSheetStyle`, `DFPopoverStyle`, `DFTooltipStyle`, `DFCommandPaletteStyle`) and a matching `.dfXStyle(_:)` modifier. See [[Style-System]] for the shared pattern.
 
-`DFModal` presents a focused full-screen or center-stage overlay that requires explicit dismissal. Use for multi-step flows, detail editing, or any interaction that should block the underlying content.
-
-### Modifier Overloads
-
-```swift
-// 1. Boolean binding
-func dfModal(isPresented: Binding<Bool>, @ViewBuilder content: () -> Content) -> some View
-
-// 2. Optional item binding (dismisses when item becomes nil)
-func dfModal<Item: Identifiable>(
-    item: Binding<Item?>,
-    @ViewBuilder content: (Item) -> Content
-) -> some View
-```
-
-### Styles
-
-| Style | Token | Description |
-|-------|-------|-------------|
-| `DFDefaultModalStyle` | `.default` | Centered card on macOS; full sheet on iOS. |
-| `DFFullScreenModalStyle` | `.fullScreen` | Fills the entire screen on all platforms. |
-| `DFGlassModalStyle` | `.glass` | `.regularMaterial` backing. iOS 26+ / macOS 26+. |
-
-Apply with `.dfModalStyle(_:)`.
-
-### Dismiss Behavior
-
-By default `DFModal` dismisses when the user taps the scrim. Disable scrim-tap dismissal:
-
-```swift
-YourView()
-    .dfModal(isPresented: $showModal) {
-        ConfirmationModal()
-    }
-    .dfModalDismissesOnScrimTap(false)
-```
-
-### Examples
-
-#### Basic modal
-
-```swift
-DFButton("Add Project") { showProjectForm = true }
-    .dfModal(isPresented: $showProjectForm) {
-        ProjectFormView(onSave: { project in
-            save(project)
-            showProjectForm = false
-        })
-    }
-```
-
-#### Item-driven modal
-
-```swift
-DFList(items) { item in
-    DFListRow(item.title)
-        .onTapGesture { selectedItem = item }
-}
-.dfModal(item: $selectedItem) { item in
-    ItemDetailModal(item: item, onDismiss: { selectedItem = nil })
-}
-```
-
-#### Full-screen editing flow
-
-```swift
-DFButton("Edit Profile") { showEditor = true }
-    .dfModal(isPresented: $showEditor) {
-        ProfileEditorView(onComplete: { showEditor = false })
-            .dfNavigationBar(title: "Edit Profile", trailing: {
-                DFButton("Save") { saveProfile(); showEditor = false }
-            })
-    }
-    .dfModalStyle(.fullScreen)
-```
-
-#### Glass modal (iOS 26+)
-
-```swift
-DFButton("Preview") { showPreview = true }
-    .dfModal(isPresented: $showPreview) {
-        PreviewContent()
-    }
-    .dfModalStyle(.glass)
-```
-
-#### Non-dismissable confirmation
-
-```swift
-DFButton("Start Import", role: .destructive) { showImport = true }
-    .dfModal(isPresented: $showImport) {
-        ImportProgressView(onComplete: { showImport = false })
-    }
-    .dfModalDismissesOnScrimTap(false)
-```
+**Related pages:** [[Getting-Started]] · [[Theming]] · [[Buttons]] · [[Liquid-Glass]]
 
 ---
 
-## DFSheet
+## Choosing an overlay
 
-`DFSheet` presents content from the bottom edge of the screen on iOS and as a popover on macOS. Ideal for contextual controls, quick editing, and supplementary content that doesn't need full-screen prominence.
+| Need | Use |
+|---|---|
+| Blocking task flow or form | `.dfModal` or `.dfFullscreenModal` |
+| Short list of choices, filters, secondary detail | `.dfSheet` (use `DFCompactSheetStyle` for medium-only) |
+| Contextual panel next to a control | `.dfPopover` |
+| Label for an icon-only control | `.dfTooltip` |
+| Cmd-K style jump-to-command | `.dfCommandPalette` |
+| Photo viewer | `.dfImageGallery` |
+| Yes/no confirmation | `.dfAlert` ([[Alerts-and-Toasts]]) |
+| Transient status | `DFToastQueue` ([[Alerts-and-Toasts]]) |
+| Themed card, floater, banner or custom bottom sheet | `.dfPopup` ([[Popups]]) |
 
-### Initializer
+---
 
-```swift
-func dfSheet(isPresented: Binding<Bool>, @ViewBuilder content: () -> Content) -> some View
-```
+## Modal
 
-### Detent Styles
-
-| Detent | Token | Description |
-|--------|-------|-------------|
-| `.medium` | default on iOS | Sheet rests at 50% of screen height. Draggable to `.large`. |
-| `.large` | `.large` | Sheet covers most of the screen. |
-| `.fraction(CGFloat)` | `.fraction(_:)` | Custom fraction of screen height. |
-
-Apply detent with `.dfSheetDetent(_:)`.
-
-### Examples
-
-#### Action sheet
+`.dfModal` presents content in a native sheet whose content is wrapped by the active `DFModalStyle`. `.dfFullscreenModal` has the same parameters and covers the whole screen on iOS and visionOS; on macOS it falls back to a sheet. Both take an optional `onDismiss` closure. There is no item-binding overload.
 
 ```swift
-DFListRow("Archive")
-    .onTapGesture { showArchiveOptions = true }
-    .dfSheet(isPresented: $showArchiveOptions) {
-        VStack(spacing: 16) {
-            DFText("Archive Options", style: .headline)
-            DFButton("Archive immediately") { archiveNow() }
-            DFButton("Schedule for later") { showScheduler = true }
-            DFButton("Cancel", role: .cancel) { showArchiveOptions = false }
-                .dfButtonStyle(.outlined)
+struct ModalExample: View {
+    @State private var showModal = false
+    @State private var showFullscreen = false
+
+    var body: some View {
+        VStack {
+            DFButton("Open modal") { showModal = true }
+            DFButton("Open fullscreen", style: .outlined) { showFullscreen = true }
         }
-        .padding()
-    }
-```
-
-#### Quick profile sheet
-
-```swift
-.dfSheet(isPresented: $showProfileSheet) {
-    ProfileQuickViewSheet(user: user, onFollow: { follow(user) })
-}
-.dfSheetDetent(.medium)
-```
-
-#### Detail sheet with large detent
-
-```swift
-.dfSheet(isPresented: $showDetailSheet) {
-    ItemDetailSheet(item: item)
-}
-.dfSheetDetent(.large)
-```
-
-#### Custom height
-
-```swift
-.dfSheet(isPresented: $showFilterPanel) {
-    FilterPanelView(filters: $filters)
-}
-.dfSheetDetent(.fraction(0.4))
-```
-
----
-
-## DFPopover
-
-`DFPopover` shows a floating panel anchored to a specific view. On iOS it appears as a popover bubble; on macOS it renders as a proper popover with an arrow pointing to the anchor element.
-
-### Initializer
-
-```swift
-func dfPopover<Content: View>(
-    isPresented: Binding<Bool>,
-    arrowEdge: Edge = .top,
-    @ViewBuilder content: () -> Content
-) -> some View
-```
-
-### Styles
-
-| Style | Token | Description |
-|-------|-------|-------------|
-| `DFDefaultPopoverStyle` | `.default` | Themed card with shadow. |
-| `DFTintedPopoverStyle` | `.tinted` | Lightly color-tinted background. |
-| `DFGlassPopoverStyle` | `.glass` | Material backing. iOS 26+ / macOS 26+. |
-
-Apply with `.dfPopoverStyle(_:)`.
-
-### Examples
-
-#### Info tooltip popover
-
-```swift
-DFButton("?") { showInfo.toggle() }
-    .dfButtonStyle(.ghost)
-    .dfPopover(isPresented: $showInfo, arrowEdge: .bottom) {
-        VStack(alignment: .leading, spacing: 8) {
-            DFText("Why is this required?", style: .headline)
-            DFText(
-                "We use your billing address to calculate applicable taxes.",
-                style: .body
-            )
-            .frame(maxWidth: 260)
-        }
-        .padding()
-    }
-```
-
-#### Color picker popover
-
-```swift
-DFButton(action: { showColorPicker.toggle() }) {
-    Circle().fill(selectedColor).frame(width: 20, height: 20)
-}
-.dfButtonStyle(.ghost)
-.dfPopover(isPresented: $showColorPicker, arrowEdge: .top) {
-    ColorPickerGrid(selection: $selectedColor)
-        .frame(width: 200, height: 200)
-        .padding()
-}
-```
-
-#### Filter panel popover
-
-```swift
-DFButton("Filters") { showFilters.toggle() }
-    .dfButtonStyle(.outlined)
-    .dfPopover(isPresented: $showFilters, arrowEdge: .top) {
-        FilterOptionsView(filters: $activeFilters) {
-            showFilters = false
-        }
-        .frame(width: 280)
-    }
-    .dfPopoverStyle(.glass)
-```
-
-#### Context menu popover
-
-```swift
-DFIcon("ellipsis")
-    .onTapGesture { showContextMenu.toggle() }
-    .dfPopover(isPresented: $showContextMenu, arrowEdge: .trailing) {
-        VStack(alignment: .leading, spacing: 4) {
-            DFButton("Edit")     { edit();   showContextMenu = false }.dfButtonStyle(.ghost)
-            DFButton("Duplicate") { dupe(); showContextMenu = false }.dfButtonStyle(.ghost)
-            DFDivider()
-            DFButton("Delete", role: .destructive) {
-                delete()
-                showContextMenu = false
-            }.dfButtonStyle(.ghost)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-    }
-```
-
----
-
-## DFTooltip
-
-`DFTooltip` is platform-adaptive: on macOS it renders as a native `.help()` modifier; on iOS it intercepts long-press gestures to show a floating label — no `#if os()` guard required.
-
-### Initializer
-
-```swift
-public struct DFTooltip<Content: View>: View {
-    public init(
-        _ text: String,
-        placement: DFTooltipPlacement = .automatic,
-        @ViewBuilder content: () -> Content
-    )
-}
-```
-
-### Placement
-
-```swift
-public enum DFTooltipPlacement: Sendable {
-    case automatic, top, bottom, leading, trailing
-}
-```
-
-### Styles
-
-| Style | Token | Description |
-|-------|-------|-------------|
-| `.default` | default | Solid dark (or light) rounded rectangle label. |
-| `.glass` | `.glass` | Material-backed tooltip. iOS 26+ / macOS 26+. |
-
-Apply with `.dfTooltipStyle(_:)`.
-
-### Examples
-
-```swift
-// Basic
-DFTooltip("Export to CSV") {
-    DFIcon("square.and.arrow.up")
-}
-
-// Placement override
-DFTooltip("Opens in browser", placement: .bottom) {
-    DFButton("Open Link") { openLink() }
-        .dfButtonStyle(.ghost)
-}
-
-// Tooltip on a disabled button
-DFTooltip("You don't have permission to publish") {
-    DFButton("Publish") { publish() }
-        .disabled(!canPublish)
-}
-```
-
----
-
-## DFAlert
-
-`DFAlert` drives modal alert dialogs through a view modifier. All actions and their roles are defined declaratively — no imperative `UIAlertController` required.
-
-### Data Types
-
-```swift
-public struct DFAlert: Sendable {
-    public let title:   String
-    public let message: String?
-    public let actions: [DFAlertAction]
-}
-
-public struct DFAlertAction: Sendable {
-    public let title:  String
-    public let role:   DFAlertActionRole?
-    public let action: @Sendable () -> Void
-}
-
-public enum DFAlertActionRole: Sendable {
-    case cancel
-    case destructive
-}
-```
-
-### Modifier Overloads
-
-```swift
-// 1. Boolean binding
-func dfAlert(isPresented: Binding<Bool>, alert: DFAlert) -> some View
-
-// 2. Optional item binding
-func dfAlert<Item: Identifiable & Sendable>(
-    item: Binding<Item?>,
-    alert: (Item) -> DFAlert
-) -> some View
-```
-
-### Examples
-
-#### Simple confirmation
-
-```swift
-DFButton("Log Out", role: .destructive) { showLogOut = true }
-    .dfAlert(
-        isPresented: $showLogOut,
-        alert: DFAlert(
-            title:   "Log out?",
-            message: "You'll need to sign in again.",
-            actions: [
-                DFAlertAction(title: "Cancel",  role: .cancel)      { },
-                DFAlertAction(title: "Log Out", role: .destructive)  { logOut() },
-            ]
-        )
-    )
-```
-
-#### Item-driven — per-row delete confirmation
-
-```swift
-DFList(projects) { project in
-    DFListRow(project.name)
-        .onTapGesture { projectToDelete = project }
-}
-.dfAlert(item: $projectToDelete) { project in
-    DFAlert(
-        title:   "Delete \"\(project.name)\"?",
-        message: "All data will be permanently removed.",
-        actions: [
-            DFAlertAction(title: "Cancel", role: .cancel) { },
-            DFAlertAction(title: "Delete", role: .destructive) { delete(project) },
-        ]
-    )
-}
-```
-
-#### Multi-action alert
-
-```swift
-.dfAlert(
-    isPresented: $showSaveOptions,
-    alert: DFAlert(
-        title: "Unsaved Changes",
-        message: "What would you like to do?",
-        actions: [
-            DFAlertAction(title: "Save & Exit")  { saveAndExit() },
-            DFAlertAction(title: "Discard",   role: .destructive) { discardAndExit() },
-            DFAlertAction(title: "Keep Editing", role: .cancel)   { },
-        ]
-    )
-)
-```
-
-#### Single-action info alert
-
-```swift
-.dfAlert(
-    isPresented: $showSuccess,
-    alert: DFAlert(
-        title:   "Account Created",
-        message: "Welcome! You can now sign in.",
-        actions: [DFAlertAction(title: "Got it", role: .cancel) { }]
-    )
-)
-```
-
----
-
-## DFToast
-
-`DFToast` provides non-blocking, auto-dismissing feedback messages. Toasts are shown imperatively via `DFToastQueue.shared` from anywhere in the app — including `async` tasks — and rendered at the scene root via a single `.dfToast(queue:)` modifier.
-
-### Setup (scene root)
-
-```swift
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .dfThemePreset(.slate)
-                .dfToast(queue: DFToastQueue.shared)
-        }
-    }
-}
-```
-
-### Showing Toasts
-
-```swift
-DFToastQueue.shared.show(text: "Profile updated", severity: .success)
-DFToastQueue.shared.show(text: "Upload failed", severity: .error)
-DFToastQueue.shared.show(text: "Syncing…", severity: .info)
-DFToastQueue.shared.show(text: "Low storage", severity: .warning)
-```
-
-### Data Types
-
-```swift
-public enum DFToastSeverity: Sendable {
-    case info, success, warning, error
-}
-
-public struct DFToastMessage: Identifiable, Sendable {
-    public let id:          UUID
-    public let text:        String
-    public let icon:        String?
-    public let duration:    TimeInterval   // default 3.0 s
-    public let severity:    DFToastSeverity
-    public let position:    DFPopupPosition // default .top
-    public let title:       String?         // optional bold headline
-    public let actionTitle: String?         // optional trailing action button
-    public let action:      (@MainActor @Sendable () -> Void)?
-}
-```
-
-### Full API
-
-```swift
-// Show with default 3-second duration
-DFToastQueue.shared.show(text: "Saved", severity: .success)
-
-// Show with custom duration (seconds)
-DFToastQueue.shared.show(text: "Indexing…", duration: 10, severity: .info)
-
-// With title and tap action (tapping runs the action, then dismisses the toast)
-DFToastQueue.shared.show(
-    text: "New message from Alex",
-    severity: .info,
-    title: "Messages",
-    actionTitle: "View",
-    action: { navigateToMessages() }
-)
-
-// Dismiss one toast by id
-let toast = DFToastMessage(text: "Syncing…")
-DFToastQueue.shared.show(toast)
-DFToastQueue.shared.dismiss(id: toast.id)
-```
-
-### Examples
-
-#### Network response feedback
-
-```swift
-func uploadPhoto(_ photo: Photo) async {
-    do {
-        try await api.upload(photo)
-        DFToastQueue.shared.show(text: "Photo uploaded", severity: .success)
-    } catch {
-        DFToastQueue.shared.show(
-            text: "Upload failed",
-            severity: .error,
-            actionTitle: "Retry",
-            action: { Task { await uploadPhoto(photo) } }
-        )
-    }
-}
-```
-
-#### Clipboard confirmation
-
-```swift
-DFButton("Copy Link") {
-    UIPasteboard.general.url = shareURL
-    DFToastQueue.shared.show(text: "Link copied", duration: 2, severity: .success)
-}
-.dfButtonStyle(.tinted)
-```
-
-#### Offline state indicator
-
-```swift
-.onChange(of: networkMonitor.isConnected) { _, connected in
-    if !connected {
-        DFToastQueue.shared.show(text: "You're offline", duration: 10, severity: .warning)
-    } else {
-        DFToastQueue.shared.show(text: "Back online", duration: 2, severity: .success)
-    }
-}
-```
-
----
-
-## Feedback Pattern Guide — Alert vs. Toast
-
-| Scenario | Use |
-|----------|-----|
-| Destructive action requires explicit confirmation | `DFAlert` with `.destructive` role |
-| Save/discard decision before leaving a screen | `DFAlert` with multiple named actions |
-| Non-blocking success confirmation | `DFToast` `.success` |
-| Non-blocking transient error | `DFToast` `.error` with optional Retry action |
-| Background operation progress | `DFToast` `.info` with a long duration |
-| An error that changes app behavior until resolved | `DFToast` `.warning` with a long duration |
-| Focused multi-step flow | `DFModal` or `DFSheet` |
-| Contextual help text | `DFTooltip` or `DFPopover` |
-
----
-
-## Custom Overlay Styles
-
-All six components follow the style protocol pattern:
-
-```swift
-// Example: custom toast style
-struct BannerToastStyle: DFToastStyle, Sendable {
-    func makeBody(configuration: DFToastStyleConfiguration) -> some View {
-        HStack(spacing: 12) {
-            DFIcon(configuration.severity.icon, color: configuration.severity.color(configuration.theme))
-            Text(configuration.message)
-                .font(configuration.theme.typography.label.font)
-            Spacer()
-            if let action = configuration.action {
-                Button(action.title, action: action.action)
-                    .buttonStyle(.plain)
-                    .foregroundColor(configuration.theme.colors.primary)
+        .dfModal(isPresented: $showModal, onDismiss: { }) {
+            VStack(spacing: 12) {
+                DFText("Edit profile", scale: .headline)
+                DFButton("Done") { showModal = false }
             }
+            .padding()
         }
-        .padding(configuration.theme.spacing.md)
-        .background(configuration.theme.colors.surfaceElevated)
-        .cornerRadius(configuration.theme.radius.md)
-        .shadow(
-            color: configuration.theme.shadows.md.color,
-            radius: configuration.theme.shadows.md.radius,
-            y: configuration.theme.shadows.md.y
-        )
+        .dfFullscreenModal(isPresented: $showFullscreen) {
+            DFButton("Close") { showFullscreen = false }
+        }
+    }
+}
+```
+
+### Modal styles
+
+`DFModalStyle` has one convenience shorthand and one further built-in.
+
+| Style | Access | Look |
+|---|---|---|
+| `DFStandardModalStyle` | `.standard` (default) | Content fills the modal on the theme `background` color, ignoring the safe area |
+| `DFGlassModalStyle` | `DFGlassModalStyle()` (no `.glass` shorthand exists; `@available(iOS 26, macOS 26, *)`) | `.regularMaterial` background |
+
+```swift
+@available(iOS 26, macOS 26, *)
+struct GlassModalExample: View {
+    @State private var show = false
+
+    var body: some View {
+        DFButton("Open") { show = true }
+            .dfModal(isPresented: $show) { Text("Glass modal").padding() }
+            .dfModalStyle(DFGlassModalStyle())
+    }
+}
+```
+
+The presenting modifier reads the style from the environment *outside* itself, so apply `.dfModalStyle(_:)` after (outside) `.dfModal`, as above. The same rule holds for every style modifier on this page: `.dfSheetStyle`, `.dfPopoverStyle`, `.dfTooltipStyle` and `.dfCommandPaletteStyle` go after the modifier they style.
+
+---
+
+## Sheet
+
+`.dfSheet(isPresented:onDismiss:content:)` presents a native sheet; the style supplies detents and background. The environment style is `DFSheetStyle`.
+
+| Style | Access | Detents | Background |
+|---|---|---|---|
+| `DFStandardSheetStyle` | `.standard` (default) | `.medium`, `.large` | theme `background` |
+| `DFCompactSheetStyle` | `.compact` | `.medium` only | theme `background` |
+| `DFGlassSheetStyle` | `.glass` (iOS/macOS 26+) | `.medium`, `.large` | `theme.materials.surfaceMaterial` when `preferLiquidGlass` is true, otherwise the theme `background` |
+
+```swift
+struct SheetExample: View {
+    @State private var showFilters = false
+
+    var body: some View {
+        DFButton("Filters") { showFilters = true }
+            .dfSheet(isPresented: $showFilters, onDismiss: { }) {
+                VStack(alignment: .leading, spacing: 12) {
+                    DFText("Filters", scale: .headline)
+                    DFToggle("In stock only", isOn: .constant(true))
+                }
+                .padding()
+            }
+            .dfSheetStyle(.compact)
+    }
+}
+```
+
+Styles only shape the sheet content and its `presentationDetents` / `presentationBackground`; a custom detent (for example a fixed height) means writing your own `DFSheetStyle`.
+
+---
+
+## Popover
+
+`.dfPopover(isPresented:attachmentAnchor:arrowEdge:content:)` forwards `attachmentAnchor` (default `.rect(.bounds)`) and `arrowEdge` (default `.top`) to SwiftUI's `.popover`, and wraps the content in the active `DFPopoverStyle`.
+
+| Style | Access | Look |
+|---|---|---|
+| `DFArrowPopoverStyle` | `.arrow` (default) | `theme.spacing.md` padding, `minWidth: 180`, `surface` background |
+| `DFCompactPopoverStyle` | `.compact` | `theme.spacing.sm` padding, `surface` background |
+| `DFGlassPopoverStyle` | `.glass` (iOS/macOS 26+) | Like arrow, with `elevatedMaterial` and a hairline rim when `theme.materials.preferLiquidGlass` is true |
+
+```swift
+struct PopoverExample: View {
+    @State private var showInfo = false
+
+    var body: some View {
+        Button("Info") { showInfo = true }
+            .dfPopover(isPresented: $showInfo, arrowEdge: .bottom) {
+                Text("Popover content")
+            }
+            .dfPopoverStyle(.compact)
     }
 }
 ```
 
 ---
 
-*See also: [[Buttons]] · [[Forms-and-Validation]] · [[Theming]] · [[Getting-Started]]*
+## Tooltip
+
+`.dfTooltip(_ text: String, delay: Double = 0.5, placement: DFTooltipPlacement = .top)`.
+
+- **macOS:** uses the system `.help(text)`. `delay` and `placement` are ignored and the style is not used.
+- **iOS and visionOS:** a long press of `delay` seconds shows the tooltip bubble; it hides after two seconds or on the next tap.
+
+`DFTooltipPlacement` cases: `.top`, `.bottom`, `.leading`, `.trailing`. Styles: `DFBubbleTooltipStyle` (`.bubble`, default) and `DFGlassTooltipStyle` (`.glass`, iOS/macOS 26+, `elevatedMaterial` when `preferLiquidGlass`, else `surfaceElevated`). Apply `.dfTooltipStyle(_:)` after (outside) `.dfTooltip`.
+
+```swift
+struct TooltipExample: View {
+    var body: some View {
+        Button { } label: { Image(systemName: "gearshape") }
+            .dfTooltip("Settings", delay: 0.4, placement: .bottom)
+            .dfTooltipStyle(.bubble)
+    }
+}
+```
+
+---
+
+## Command palette
+
+`.dfCommandPalette(isPresented:items:placeholder:onSelect:)` floats a themed search field and a filtered results list over the current content. The palette's contents are fixed; you supply the items and one selection callback.
+
+- `DFCommandPaletteItem(id:title:subtitle:icon:)` is a plain `Sendable`, `Equatable` value. `id` defaults to a new UUID string, `subtitle` and `icon` (an SF Symbol name) are optional. There is no per-item action closure.
+- Filtering is `DFCommandPaletteFilter.filter(items:query:)`: a case-insensitive substring match on `title` and `subtitle`; an empty or whitespace-only query returns everything in input order. The function is public if you want to reuse it.
+- `placeholder` defaults to `"Search…"`.
+- Keyboard: up and down arrow move the highlight, Return selects, Escape dismisses. Tapping outside dismisses. `onSelect` runs immediately before the palette closes.
+- One style ships: `DFStandardCommandPaletteStyle` (`.standard`; elevated panel, `radius.lg` corners, border, large shadow, max width 560). Restyle with `.dfCommandPaletteStyle(_:)`.
+
+```swift
+struct PaletteExample: View {
+    @State private var showPalette = false
+    let commands = [
+        DFCommandPaletteItem(id: "new", title: "New Document", icon: "doc.badge.plus"),
+        DFCommandPaletteItem(id: "settings", title: "Settings", subtitle: "Preferences", icon: "gear"),
+    ]
+
+    var body: some View {
+        DFButton("Open palette") { showPalette = true }
+            .dfCommandPalette(isPresented: $showPalette, items: commands, placeholder: "Type a command") { item in
+                print(item.id)
+            }
+            .dfCommandPaletteStyle(.standard)
+    }
+}
+```
+
+---
+
+## Image gallery
+
+`.dfImageGallery(isPresented:images:initialIndex:)` takes `[Image]` and an `initialIndex` (default `0`). It covers the screen on iOS and visionOS and is a sheet on macOS. Pages swipe in a `TabView`; on iOS the page indicator is always shown, and a close button (accessibility label "Close") is drawn top trailing. The background is the theme `background`. There is no style protocol.
+
+```swift
+struct GalleryExample: View {
+    @State private var showGallery = false
+    let photos = [Image(systemName: "photo"), Image(systemName: "photo.fill")]
+
+    var body: some View {
+        DFButton("View photos") { showGallery = true }
+            .dfImageGallery(isPresented: $showGallery, images: photos, initialIndex: 1)
+    }
+}
+```
+
+---
+
+## Glass availability
+
+The `.glass` shorthands on `DFSheetStyle`, `DFPopoverStyle` and `DFTooltipStyle`, and the `DFGlassModalStyle` type, are `@available(iOS 26, macOS 26, *)`. Wrap uses in `if #available(iOS 26, macOS 26, *)` or an `@available` declaration when your deployment target is lower. When `theme.materials.preferLiquidGlass` is false, the glass sheet, popover and tooltip fall back to their non-material color tokens. The glass popup and toast styles are documented in [[Popups]] and [[Alerts-and-Toasts]].
+
+## Accessibility
+
+- Modals, sheets, popovers, the full-screen modal and the gallery use native SwiftUI presentation, so focus handling and dismissal gestures are the system's.
+- The gallery close button is labeled "Close".
+- The command palette is keyboard driven (arrows, Return, Escape).
+- On macOS the tooltip is the system help tag, so it is exposed as help text.
