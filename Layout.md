@@ -1,12 +1,6 @@
 # Layout
 
-This page covers `DFCard`, DesignFoundation's primary layout container. For navigation containers, see [[Navigation]]. For list components, see [[Lists-Tables-and-Data]]. For spacing tokens and surface colors referenced throughout this page, see [[Theming]].
-
----
-
-## DFCard
-
-`DFCard` is a themed, interactive-capable surface container. It wraps arbitrary `View` content inside a styled background, handles press animations, respects the active theme, and participates in the SwiftUI accessibility tree automatically.
+This page covers DesignFoundation's layout containers: `DFCard`, `DFEntityRow`, `DFEntityCard`, `DFGrid`, `DFCarousel`, and the `.dfBottomBar` modifier. For navigation containers see [[Navigation]]. For list and table components see [[Lists-Tables-and-Data]]. For the price summary component see [[Chips-Ratings-and-Prices]]. Spacing and surface tokens referenced here are documented in [[Theming]].
 
 ```swift
 import DesignFoundation
@@ -14,274 +8,248 @@ import DesignFoundation
 
 ---
 
-### Initializer
+## DFCard
 
-```swift
+`DFCard` is a themed surface container. It wraps any content in a styled background, and becomes interactive (press-scale animation, `.isButton` accessibility trait) when you pass an `action`.
+
+```text
 public struct DFCard<Content: View>: View {
-    public init(
-        action: (() -> Void)? = nil,
-        @ViewBuilder content: () -> Content
-    )
+    public init(action: (() -> Void)? = nil, @ViewBuilder content: () -> Content)
 }
 ```
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `action` | `(() -> Void)?` | `nil` | Optional tap handler. When provided, the card becomes interactive: it gains `.isButton` accessibility trait and plays a press-scale animation on tap. |
-| `content` | `@ViewBuilder () -> Content` | — | Any SwiftUI view hierarchy displayed inside the card surface. |
+|---|---|---|---|
+| `action` | `(() -> Void)?` | `nil` | Tap handler. When non-nil the card is interactive and scales to 0.98 while pressed (skipped under Reduce Motion). When `nil`, no gesture is attached, so a card inside a `ScrollView` never blocks scrolling. |
+| `content` | `@ViewBuilder () -> Content` | required | Card content. |
 
-**When `action` is `nil`** the card is a passive container — no tap handling, no press animation, and no `.isButton` accessibility trait.
-
-**When `action` is provided** `DFCard` tracks a drag gesture internally to drive a `0.98` scale press effect. This animation is automatically suppressed when `accessibilityReduceMotion` is enabled.
-
----
-
-### Padding and Corner Radius
-
-Padding and corner radius are owned by the active card style and resolved in this order:
-
-1. `theme.components.card.padding` — per-component token override
-2. `theme.spacing.lg` (16 pt) — fallback from the spacing scale
-
-Corner radius resolves identically:
-
-1. `theme.components.card.cornerRadius`
-2. `theme.radius.lg` — fallback
-
----
-
-### Card Styles
-
-Apply with `.dfCardStyle(_:)`. The modifier cascades — set it on a parent container to style all descendant cards unless overridden closer to the leaf.
-
-| Style | Static accessor | Background | Shadow | Border | Availability |
-|-------|----------------|------------|--------|--------|--------------|
-| Elevated | `.elevated` | `theme.colors.surface` | `theme.shadows.sm` | None | iOS 18+, macOS 15+ |
-| Outlined | `.outlined` | `theme.colors.surface` | None | `theme.colors.border` 1 pt stroke | iOS 18+, macOS 15+ |
-| Filled | `.filled` | `theme.colors.surfaceElevated` | None | None | iOS 18+, macOS 15+ |
-| Glass | `.glass` | `.regularMaterial` | None | `white.opacity(0.2)` 0.5 pt | iOS 26+, macOS 26+ |
-
-**Elevated** is the default when no style is explicitly applied.
-
-**Outlined** replaces the shadow with a 1-point `theme.colors.border` stroke. Use when the background is already elevated.
-
-**Filled** uses `theme.colors.surfaceElevated` — useful for secondary panels or cards nested inside an already-elevated container.
-
-**Glass** applies SwiftUI's `.regularMaterial` background and a translucent white hairline border. Requires iOS 26 or macOS 26.
-
----
-
-### Custom Card Style
-
-Conform to `DFCardStyle` and annotate as `Sendable`:
+There is no `padding:` parameter. Padding comes from the style, which reads `theme.components.card.padding` and falls back to `theme.spacing.lg`.
 
 ```swift
-public protocol DFCardStyle {
-    associatedtype Body: View
-    @ViewBuilder func makeBody(configuration: DFCardStyleConfiguration) -> Body
+struct ProfileCard: View {
+    var body: some View {
+        DFCard {
+            VStack(alignment: .leading, spacing: 8) {
+                DFText("Jordan Lee", scale: .headline)
+                DFText("Staff Writer", scale: .caption)
+            }
+        }
+    }
+}
+
+struct TappableCard: View {
+    var body: some View {
+        DFCard(action: { print("opened") }) {
+            Text("Tap me")
+        }
+    }
 }
 ```
 
-`DFCardStyleConfiguration` gives you everything you need:
+A disabled environment (`.disabled(true)`) renders the card at 0.5 opacity and ignores taps.
 
-| Property | Type | Notes |
-|----------|------|-------|
-| `content` | `AnyView` | The card's child view hierarchy |
-| `isPressed` | `Bool` | `true` while the user's finger is down |
-| `isDisabled` | `Bool` | Mirrors `@Environment(\.isEnabled)` |
-| `isInteractive` | `Bool` | `true` when the card has an `action` closure |
-| `theme` | `DFTheme` | The active theme |
+### Card styles
+
+| Style | Static shorthand | Appearance | Availability |
+|---|---|---|---|
+| `DFElevatedCardStyle` (default) | `.elevated` | `surface` fill, 1 pt hairline border at 70% opacity, `theme.shadows.md` shadow | all |
+| `DFOutlinedCardStyle` | `.outlined` | `surface` fill, 1 pt `border` stroke, no shadow | all |
+| `DFFilledCardStyle` | `.filled` | flat `surfaceElevated` fill | all |
+| `DFGlassCardStyle` | `.glass` | `theme.materials.surfaceMaterial` fill with a hairline highlight when `theme.materials.preferLiquidGlass` is true, otherwise the `surface` colour | `@available(iOS 26, macOS 26, *)` |
+
+Corner radius is `theme.components.card.cornerRadius ?? theme.radius.lg` in every style.
+
+```swift
+struct CardStyles: View {
+    var body: some View {
+        VStack {
+            DFCard { Text("Elevated (default)") }
+            DFCard { Text("Outlined") }.dfCardStyle(.outlined)
+            DFCard { Text("Filled") }.dfCardStyle(.filled)
+        }
+    }
+}
+
+struct GlassCards: View {
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            DFCard { Text("Glass") }.dfCardStyle(.glass)
+        } else {
+            DFCard { Text("Fallback") }.dfCardStyle(.filled)
+        }
+    }
+}
+```
+
+`.dfCardStyle(_:)` takes any `DFCardStyle & Sendable` and sets it through the `\.dfCardStyle` environment value (type `AnyDFCardStyle`), so one call on a container styles every descendant card.
+
+### Token overrides
+
+```swift
+struct RoomierCards: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        theme.components.card = DFCardTokens(cornerRadius: 8, padding: 20)
+        return DFCard { Text("Custom tokens") }.dfTheme(theme)
+    }
+}
+```
+
+`DFCardTokens` has two optional fields, `cornerRadius` and `padding`; `nil` inherits from the theme.
+
+### Custom card style
+
+Conform to `DFCardStyle` and implement `makeBody(configuration:)`. `DFCardStyleConfiguration` exposes `content: AnyView`, `isPressed`, `isDisabled`, `isInteractive`, and `theme`.
 
 ```swift
 struct DashedCardStyle: DFCardStyle, Sendable {
     func makeBody(configuration: DFCardStyleConfiguration) -> some View {
         let theme = configuration.theme
-        configuration.content
+        return configuration.content
             .padding(theme.spacing.lg)
-            .background(theme.colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: theme.radius.md))
             .overlay(
                 RoundedRectangle(cornerRadius: theme.radius.md)
-                    .stroke(theme.colors.border, style: StrokeStyle(lineWidth: 1.5, dash: [6]))
+                    .strokeBorder(theme.colors.border, style: StrokeStyle(lineWidth: 1, dash: [4]))
             )
-            .opacity(configuration.isDisabled ? 0.5 : 1.0)
+            .opacity(configuration.isDisabled ? 0.5 : 1)
     }
 }
 
-DFCard { Text("Drop files here") }
-    .dfCardStyle(DashedCardStyle())
+struct DashedCardDemo: View {
+    var body: some View {
+        DFCard { Text("Dashed") }.dfCardStyle(DashedCardStyle())
+    }
+}
 ```
 
 ---
 
-### Accessibility
+## DFEntityRow and DFEntityCard
 
-`DFCard` wraps its content in `.accessibilityElement(children: .contain)`, so all child elements remain individually focusable. When an `action` is provided, `.isButton` is added to the card's own accessibility traits.
+Content-rich summary shapes for contacts, orders, and search results. Unlike `DFListRow` (arbitrary leading/trailing views, see [[Lists-Tables-and-Data]]), these use a fixed vocabulary of media and trailing content.
 
-Press animations automatically deactivate when the system `accessibilityReduceMotion` preference is on.
+```swift
+public enum DFEntityMedia: Sendable {
+    case systemImage(String)      // tinted SF Symbol in a circle
+    case avatarInitials(String)   // DFAvatar with initials
+}
+
+public enum DFEntityTrailing: Sendable {
+    case text(String)
+    case badge(String)            // DFBadge(text:)
+    case chevron
+}
+```
+
+```text
+public init(
+    media: DFEntityMedia? = nil,
+    title: String,
+    subtitle: String? = nil,
+    trailing: DFEntityTrailing? = nil,
+    onTap: (@MainActor @Sendable () -> Void)? = nil    // DFEntityRow
+)
+// DFEntityCard has the same parameters, with onTap: (() -> Void)? = nil
+```
+
+`DFEntityRow` is a horizontal row (media, title/subtitle, trailing). With `onTap` it is wrapped in a plain `Button`. `DFEntityCard` is the vertical tile sibling: media on top, text below, wrapped in a `DFCard` (so it follows `.dfCardStyle`). On `DFEntityCard`, `.chevron` trailing renders nothing.
+
+```swift
+struct EntityDemo: View {
+    var body: some View {
+        VStack {
+            DFEntityRow(media: .avatarInitials("JL"), title: "Jordan Lee",
+                        subtitle: "jordan@acme.com", trailing: .chevron)
+            DFEntityRow(media: .systemImage("shippingbox.fill"), title: "Order #1042",
+                        trailing: .badge("Shipped"), onTap: { })
+            DFEntityCard(media: .systemImage("laptopcomputer"), title: "Laptop Stand",
+                         subtitle: "$49.99", trailing: .text("In stock"))
+        }
+    }
+}
+```
+
+Tokens: `theme.components.entityRow` (`DFEntityRowTokens.mediaSize`, default 40) and `theme.components.entityCard` (`DFEntityCardTokens.mediaHeight`, default 120).
 
 ---
 
-## Examples
+## DFGrid
 
-### 1. Simple info card
+A themed `LazyVGrid` wrapper.
 
-```swift
-DFCard {
-    VStack(alignment: .leading, spacing: theme.spacing.sm) {
-        DFText("What is SwiftUI?", style: .headline)
-        DFText(
-            "SwiftUI is Apple's declarative UI framework for building apps across all Apple platforms.",
-            style: .body
-        )
-    }
+```text
+public enum DFGridColumns: Sendable {
+    case fixed(Int)                    // equal-width columns (minimum 1)
+    case adaptive(minWidth: CGFloat)   // as many as fit
 }
+
+DFGrid(columns: DFGridColumns = .fixed(2), spacing: CGFloat? = nil, @ViewBuilder content: () -> Content)
 ```
 
-### 2. Profile card
+Spacing is `spacing ?? theme.components.grid.spacing ?? theme.spacing.sm` (`DFGridTokens.spacing`).
 
 ```swift
-DFCard(action: { navigateToProfile(user) }) {
-    HStack(spacing: theme.spacing.md) {
-        DFAvatar(url: user.avatarURL, size: 48)
-
-        VStack(alignment: .leading, spacing: theme.spacing.xs) {
-            DFText(user.displayName, style: .headline)
-            DFText(user.role, style: .caption)
-                .foregroundColor(theme.colors.textSecondary)
-        }
-
-        Spacer()
-
-        DFIcon("chevron.right", color: theme.colors.textSecondary)
-    }
-}
-.accessibilityLabel("\(user.displayName), \(user.role)")
-```
-
-### 3. Settings section
-
-```swift
-DFCard {
-    VStack(alignment: .leading, spacing: 0) {
-        DFText("Notifications", style: .subheadline)
-            .foregroundColor(theme.colors.textSecondary)
-            .padding(.bottom, theme.spacing.sm)
-
-        DFToggle("Push notifications", isOn: $pushEnabled)
-        DFDivider()
-        DFToggle("Email digest", isOn: $emailEnabled)
-        DFDivider()
-        DFToggle("In-app sounds", isOn: $soundsEnabled)
-    }
-}
-.dfCardStyle(.outlined)
-```
-
-### 4. Metric card
-
-```swift
-@Environment(\.dfTheme) private var theme
-
-DFCard {
-    VStack(alignment: .leading, spacing: theme.spacing.sm) {
-        HStack(alignment: .top) {
-            DFText("Monthly Revenue", style: .caption)
-                .foregroundColor(theme.colors.textSecondary)
-            Spacer()
-            DFBadge(text: "+12%", color: theme.colors.success)
-        }
-
-        DFText("$48,200", style: .largeTitle)
-            .foregroundColor(theme.colors.textPrimary)
-
-        HStack(spacing: theme.spacing.xs) {
-            DFIcon("arrow.up.right", size: .sm, color: theme.colors.success)
-            DFText("vs last month", style: .caption)
-                .foregroundColor(theme.colors.textSecondary)
-        }
-    }
-}
-```
-
-### 5. Nested cards — elevated inner panel inside a filled outer card
-
-```swift
-DFCard {
-    VStack(alignment: .leading, spacing: theme.spacing.md) {
-        DFText("Recent Deployments", style: .headline)
-
-        ForEach(deployments) { deployment in
-            DFCard(action: { openDeployment(deployment) }) {
-                HStack(spacing: theme.spacing.md) {
-                    DFIcon(
-                        deployment.status == .success ? "checkmark.seal.fill" : "xmark.seal.fill",
-                        color: deployment.status == .success
-                            ? theme.colors.success
-                            : theme.colors.error
-                    )
-                    VStack(alignment: .leading, spacing: theme.spacing.xs) {
-                        DFText(deployment.commitMessage, style: .subheadline)
-                        DFText(deployment.relativeDate, style: .caption)
-                            .foregroundColor(theme.colors.textSecondary)
-                    }
-                    Spacer()
-                    DFBadge(
-                        text: deployment.status.rawValue,
-                        color: deployment.status == .success
-                            ? theme.colors.success
-                            : theme.colors.error
-                    )
+struct GridDemo: View {
+    var body: some View {
+        ScrollView {
+            DFGrid(columns: .adaptive(minWidth: 140)) {
+                ForEach(0..<6, id: \.self) { i in
+                    DFEntityCard(media: .systemImage("photo"), title: "Item \(i)")
                 }
             }
-            .dfCardStyle(.elevated)
         }
     }
 }
-.dfCardStyle(.filled)
 ```
 
-### 6. Using DFCard as a List Item Container
+---
+
+## DFCarousel
+
+A themed horizontal `ScrollView`. There is no built-in paging or page indicator; compose a `TabView` with a page style if you need snap-to-page.
+
+```text
+DFCarousel(spacing: CGFloat? = nil, showsIndicators: Bool = false, @ViewBuilder content: () -> Content)
+```
+
+Spacing is `spacing ?? theme.components.carousel.spacing ?? theme.spacing.sm` (`DFCarouselTokens.spacing`).
 
 ```swift
-ScrollView {
-    LazyVStack(spacing: theme.spacing.sm) {
-        ForEach(items) { item in
-            DFCard(action: { select(item) }) {
-                DFListRow(item.title, subtitle: item.subtitle, icon: item.icon)
+struct CarouselDemo: View {
+    var body: some View {
+        DFCarousel(spacing: 12) {
+            ForEach(0..<5, id: \.self) { i in
+                DFEntityCard(media: .systemImage("star"), title: "Slide \(i)")
+                    .frame(width: 140)
             }
         }
     }
-    .padding(theme.spacing.lg)
 }
 ```
 
 ---
 
-## Combining DFCard with DFSkeleton
+## dfBottomBar
+
+`View.dfBottomBar(content:)` pins a view (a checkout total, a "Continue" button) under the modified view on a `surface` background with a 0.5 pt `border` outline. The modified view and the bar are stacked in a `VStack`.
+
+```text
+func dfBottomBar<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View
+```
+
+Padding is `theme.components.bottomContainer.padding ?? theme.spacing.md` and corner radius `theme.components.bottomContainer.cornerRadius ?? theme.radius.lg` (`DFBottomContainerTokens`).
 
 ```swift
-DFCard {
-    VStack(alignment: .leading, spacing: theme.spacing.sm) {
-        DFSkeleton(width: 40, height: 40, shape: .circle)
-        DFSkeleton(width: 160, height: 14)
-        DFSkeleton(width: 220, height: 12)
-        DFSkeleton(width: 190, height: 12)
+struct CheckoutScreen: View {
+    var body: some View {
+        ScrollView { Text("Cart contents") }
+            .dfBottomBar {
+                DFButton("Continue") { }
+            }
     }
 }
 ```
 
-Swap the skeleton content for real data once your async load completes. Keep the card in the hierarchy to prevent layout jumps.
-
 ---
 
-## Related Pages
-
-- [[Theming]] — surface colors, spacing scale, radius tokens, and theme presets
-- [[Lists-Tables-and-Data]] — `DFList`, `DFListRow`, `DFTable`, `DFDataGrid`
-- [[Primitives]] — `DFText`, `DFBadge`, `DFAvatar`, `DFIcon`, `DFDivider`
-- [[Getting-Started]] — installation, theme setup, and first component
-
----
-
-If you need production-ready dashboard stat cards, metric grids, activity feed cards, or full content layouts, DesignFoundation Pro ships these ready to drop in. See [https://nerdsnipe-inc.github.io/design-foundation/pro/](https://nerdsnipe-inc.github.io/design-foundation/pro/) for details.
+DesignFoundation Pro ships dashboard stat cards, metric grids, and full vertical screens composed from these primitives. See [nerdsnipe-inc.github.io/design-foundation/pro](https://nerdsnipe-inc.github.io/design-foundation/pro/).
