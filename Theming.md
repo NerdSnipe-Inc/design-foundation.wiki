@@ -1,72 +1,104 @@
 # Theming
 
-DesignFoundation's theming system is a structured token hierarchy injected into the SwiftUI environment. Every component in the library reads from a single `DFTheme` value cascaded down the view tree — there is no global mutable state, no singletons, and no appearance proxy to fight with. You apply a theme once at a scene root, and everything below it inherits automatically.
+Every DesignFoundation component reads one value from the SwiftUI environment: a `DFTheme`. Set it once near the root of your app and every button, field, card and popup underneath picks it up. Change a token and the whole UI follows.
 
-**Related pages:** [[Getting-Started]] · [[Cross-Platform]] · [[Changelog]]
+This page documents the theme API exactly as it exists in `Sources/DesignFoundation/Core/`. For the five built-in presets see [[Theme-Presets]]; for swapping a component's whole appearance see [[Style-System]].
 
 ---
 
 ## How Theming Works
 
-`DFTheme` is a plain `Sendable` struct that bundles every design decision for a UI into one value:
+`DFTheme` is a `Sendable` struct with eight token namespaces, all `var`, so you can copy a theme and change one value:
+
+| Property | Type | What it controls |
+|---|---|---|
+| `colors` | `DFColorTokens` | 18 color roles plus `respectsColorScheme` |
+| `typography` | `DFTypographyTokens` | 8 semantic text styles |
+| `spacing` | `DFSpacingTokens` | `xs` `sm` `md` `lg` `xl` `xxl` |
+| `radius` | `DFRadiusTokens` | `none` `sm` `md` `lg` `full` |
+| `shadows` | `DFShadowTokens` | `none` `sm` `md` `lg` |
+| `animation` | `DFAnimationTokens` | `fast` `default` `slow` `spring` |
+| `components` | `DFComponentTokens` | 26 per-component override structs |
+| `materials` | `DFMaterialTokens` | Materials and the Liquid Glass opt-out |
+
+The initializer takes all eight, each defaulted to its `.default`:
 
 ```swift
-public struct DFTheme: Sendable {
-    public var colors:     DFColorTokens
-    public var typography: DFTypographyTokens
-    public var spacing:    DFSpacingTokens
-    public var radius:     DFRadiusTokens
-    public var shadows:    DFShadowTokens
-    public var animation:  DFAnimationTokens
-    public var components: DFComponentTokens
-}
+DFTheme(
+    colors: .default, typography: .default, spacing: .default, radius: .default,
+    shadows: .default, animation: .default, components: .default, materials: .default
+)
 ```
 
-It is stored in a SwiftUI environment key (`\.dfTheme`) and propagates to all child views exactly like `\.font` or `\.colorScheme`. Any sub-tree can override the theme for its own descendants without affecting the rest of the hierarchy.
-
-All DF components read `\.dfTheme` internally. You never pass a theme directly to a component — you set it on a parent view and every component beneath it picks it up.
+`DFTheme.default` is `DFTheme()`. The theme lives in the environment as `\.dfTheme` (type `DFTheme`, default `.default`).
 
 ---
 
 ## Applying a Theme
 
-### Using a Preset (Recommended)
+### Using a preset (recommended)
+
+`DFThemePreset` is a light/dark pair. `.dfThemePreset(_:)` reads `\.colorScheme` and injects the matching `DFTheme`:
 
 ```swift
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .dfThemePreset(.slate)
+struct RootView: View {
+    var body: some View {
+        Text("Hello")
+            .dfThemePreset(.slate)
+    }
+}
+```
+
+The presets are `.slate`, `.aurora`, `.copper`, `.sage` and `.garnet`. See [[Theme-Presets]].
+
+### Using a specific DFTheme directly
+
+`.dfTheme(_:)` injects one theme and does not look at the color scheme:
+
+```swift
+struct RootView: View {
+    var body: some View {
+        Text("Hello")
+            .dfTheme(.auroraDark)
+    }
+}
+```
+
+Each preset exposes its two variants as static properties on `DFTheme`: `slateLight`, `slateDark`, `auroraLight`, `auroraDark`, `copperLight`, `copperDark`, `sageLight`, `sageDark`, `garnetLight`, `garnetDark`.
+
+### Overriding a theme for a sub-tree
+
+Both modifiers cascade, so a nested call replaces the theme for that sub-tree only:
+
+```swift
+struct Screen: View {
+    var body: some View {
+        VStack {
+            DFButton("Uses the app theme") { }
+            DFButton("Uses Garnet") { }
+                .dfTheme(.garnetLight)
         }
     }
 }
 ```
 
-Available presets: `.slate` · `.aurora` · `.copper` · `.sage`
+### What `.dfTheme` also injects
 
-### Using a Specific DFTheme Directly
+Besides `\.dfTheme`, the modifier resolves and injects a `DFPlatformContext` (`\.dfPlatformContext`). See [[Cross-Platform]]. `.dfThemePreset` calls `.dfTheme` internally, so it does the same.
 
-```swift
-ContentView()
-    .dfTheme(.default)
-
-ContentView()
-    .dfTheme(.auroraLight)
-
-ContentView()
-    .dfTheme(.copperDark)
-```
-
-### Overriding a Theme for a Sub-tree
+### Reading the theme in your own views
 
 ```swift
-VStack {
-    StandardCard()          // inherits the root theme
+struct Badge: View {
+    @Environment(\.dfTheme) private var theme
 
-    PromoSection()
-        .dfTheme(.copperLight)  // this subtree uses Copper Light only
+    var body: some View {
+        Text("New")
+            .font(theme.typography.caption.font)
+            .foregroundStyle(theme.colors.textPrimary)
+            .padding(theme.spacing.sm)
+            .background(theme.colors.surface, in: RoundedRectangle(cornerRadius: theme.radius.md))
+    }
 }
 ```
 
@@ -74,292 +106,208 @@ VStack {
 
 ## Color Tokens
 
-`DFColorTokens` holds every semantic color used across the system.
+`DFColorTokens` has 18 `Color` properties and one `Bool`:
 
-| Token | Purpose | Default (iOS) |
-|---|---|---|
-| `primary` | Brand accent; buttons, links, highlights | `#007AFF` (system blue) |
-| `secondary` | Supporting brand color; secondary actions | `Color(white: 0.55)` |
-| `accent` | Complementary accent; badges, callouts | `#007AFF` |
-| `background` | App canvas — the outermost background | `UIColor.systemBackground` |
-| `surface` | Grouped panels, secondary regions | `UIColor.secondarySystemBackground` |
-| `surfaceElevated` | Cards, raised panels, sheet backgrounds | `UIColor.tertiarySystemBackground` |
-| `textPrimary` | Primary reading text, titles | `UIColor.label` |
-| `textSecondary` | Supporting text, captions, metadata | `UIColor.secondaryLabel` |
-| `textDisabled` | Inactive labels, placeholder text | `UIColor.tertiaryLabel` |
-| `border` | Dividers, field outlines, separators | `UIColor.separator` |
-| `interactiveFill` | Default fill for interactive controls | `#007AFF` |
-| `interactiveHover` | Hover state for interactive controls | `#007AFF` at 85% |
-| `interactivePressed` | Pressed state for interactive controls | `#007AFF` at 70% |
-| `interactiveDisabled` | Disabled state fill | `UIColor.systemGray5` |
-| `destructive` | Destructive actions, error states | `UIColor.systemRed` |
-| `success` | Confirmations, positive feedback | `UIColor.systemGreen` |
-| `warning` | Warnings, caution states | `UIColor.systemOrange` |
-| `info` | Informational callouts | `UIColor.systemBlue` |
-| `respectsColorScheme` | When `true`, system colors adapt to dark/light | `true` |
+| Group | Properties |
+|---|---|
+| Brand | `primary`, `secondary`, `accent` |
+| Surfaces | `background`, `surface`, `surfaceElevated` |
+| Content | `textPrimary`, `textSecondary`, `textDisabled`, `border` |
+| Interactive | `interactiveFill`, `interactiveHover`, `interactivePressed`, `interactiveDisabled` |
+| Feedback | `destructive`, `success`, `warning`, `info` |
+| Behaviour | `respectsColorScheme: Bool` (default `true`) |
 
-### Accessing Color Tokens
+`DFColorTokens.default` is platform-adaptive. On iOS/tvOS: `background` is `systemBackground`, `surface` is `secondarySystemBackground`, `surfaceElevated` is `tertiarySystemBackground`, text uses `label`/`secondaryLabel`/`tertiaryLabel`, `border` is `separator`. On macOS: `background` is `textBackgroundColor`, `surface` is `controlBackgroundColor`, `surfaceElevated` is `windowBackgroundColor`. On both, `primary`, `accent` and `interactiveFill` are RGB (0, 0.478, 1.0); `interactiveHover` and `interactivePressed` are that color at 85% and 70% opacity; `secondary` is `Color(white: 0.55)`; `destructive`, `success`, `warning`, `info` are the system red, green, orange, blue.
 
-```swift
-@Environment(\.dfTheme) private var theme
-
-var body: some View {
-    Text("Hello")
-        .foregroundStyle(theme.colors.textPrimary)
-        .padding(theme.spacing.md)
-        .background(theme.colors.surface)
-        .cornerRadius(theme.radius.md)
-}
-```
+All five presets set `respectsColorScheme: false` and ship separate light and dark color sets, so switching happens through the preset, not through adaptive system colors. The header comment in `DFColorTokens.swift` describes the flag as "when true, components automatically adapt to the system `\.colorScheme`".
 
 ---
 
 ## Spacing Tokens
 
-| Token | Value (pt) | Typical Use |
-|---|---|---|
-| `xs` | 4 | Icon-to-label gap, tight internal padding |
-| `sm` | 8 | Between related elements, compact padding |
-| `md` | 12 | Standard internal padding for form controls |
-| `lg` | 16 | Standard card/panel padding, button horizontal padding |
-| `xl` | 24 | Between sections, generous card padding |
-| `xxl` | 32 | Between major layout regions, hero section padding |
-
----
+`DFSpacingTokens` (`CGFloat`): `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24, `xxl` 32.
 
 ## Radius Tokens
 
-| Token | Default Value (pt) | Typical Use |
-|---|---|---|
-| `none` | 0 | Sharp-cornered elements |
-| `sm` | 4 | Tags, inline chips, tooltip backgrounds |
-| `md` | 8 | Buttons, text fields, list cells, standard cards |
-| `lg` | 12 | Prominent cards, modal sheets, sidebar panels |
-| `full` | 9999 | Pill shapes, circular avatars, toggle tracks |
-
-### Preset Radius Scales
-
-| Preset | `sm` | `md` | `lg` | Character |
-|---|---|---|---|---|
-| Default | 4 | 8 | 12 | Balanced, neutral |
-| Slate | 4 | 8 | 12 | Restrained |
-| Aurora | 4 | 10 | 16 | Slightly softer |
-| Copper | 3 | 6 | 10 | Tight and grounded |
-| Sage | 6 | 12 | 18 | Generous and relaxed |
-| Garnet | 4 | 6 | 8 | Tight and editorial |
-
----
+`DFRadiusTokens` (`CGFloat`): `none` 0, `sm` 4, `md` 8, `lg` 12, `full` 9999. Presets change `sm`/`md`/`lg`; see [[Theme-Presets]].
 
 ## Typography Tokens
 
-`DFTypographyTokens` maps semantic roles to `DFTextStyle` values — each containing a SwiftUI `Font`, a `lineSpacing`, and a `tracking` value.
+`DFTypographyTokens` has eight `DFTextStyle` values. A `DFTextStyle` is `font: Font`, `lineSpacing: CGFloat` (default 0), `tracking: CGFloat` (default 0). The defaults are backed by SwiftUI text styles, so sizes adapt per platform and Dynamic Type:
 
-| Token | SwiftUI Font Base | Weight | Role |
+| Token | Font | lineSpacing | tracking |
 |---|---|---|---|
-| `display` | `.largeTitle` | `.bold` | Full-screen heroes, onboarding headlines |
-| `title` | `.title2` | `.semibold` | Screen-level focal metrics, modal headers |
-| `headline` | `.headline` | `.semibold` | Section headers, emphasized card content |
-| `body` | `.body` | (default) | Primary reading text, form field input |
-| `label` | `.subheadline` | `.medium` | Dense row primary text, toolbar labels |
-| `caption` | `.caption` | (default) | Metadata, timestamps, badges |
+| `display` | `.largeTitle`, bold | 4 | -0.5 |
+| `title` | `.title2`, semibold | 2 | 0 |
+| `headline` | `.headline`, semibold | 0 | 0 |
+| `labelLarge` | `.callout`, semibold | 0 | 0 |
+| `body` | `.body` | 2 | 0 |
+| `bodySmall` | `.callout` | 2 | 0 |
+| `caption` | `.caption` | 1 | 0 |
+| `label` | `.subheadline`, medium | 0 | 0 |
 
-### Using Typography Tokens
+`DFText(_:scale:)` takes a `DFTextScale` with the same eight cases (`display`, `title`, `headline`, `labelLarge`, `body`, `bodySmall`, `label`, `caption`). See [[Text-and-Typography]].
 
 ```swift
-// Via DFText (recommended)
-DFText("Dashboard", style: .title)
-DFText("Last updated 3 minutes ago", style: .caption)
+struct TitleView: View {
+    @Environment(\.dfTheme) private var theme
 
-// In custom views
-Text("Section Header")
-    .font(theme.typography.headline.font)
-    .lineSpacing(theme.typography.headline.lineSpacing)
-    .tracking(theme.typography.headline.tracking)
-    .foregroundStyle(theme.colors.textPrimary)
+    var body: some View {
+        Text("Overview")
+            .font(theme.typography.title.font)
+            .lineSpacing(theme.typography.title.lineSpacing)
+            .tracking(theme.typography.title.tracking)
+    }
+}
 ```
-
----
-
-## Animation Tokens
-
-| Token | Duration | Curve | Typical Use |
-|---|---|---|---|
-| `fast` | 0.15 s | easeInOut | Hover states, toggle fills, button presses |
-| `default` | 0.25 s | easeInOut | Sheet presentation, card expansion |
-| `slow` | 0.40 s | easeInOut | Page transitions, onboarding steps |
-
----
 
 ## Shadow Tokens
 
-| Token | Default radius | Default y offset | Default opacity |
-|---|---|---|---|
-| `none` | 0 | 0 | — |
-| `sm` | 4 | 2 | 8% |
-| `md` | 8 | 4 | 12% |
-| `lg` | 16 | 8 | 18% |
+`DFShadowTokens` has four `DFShadow` values: `none`, `sm`, `md`, `lg`. A `DFShadow` is `color`, `radius`, `x`, `y`. Defaults:
+
+| Level | Color | radius | x | y |
+|---|---|---|---|---|
+| `none` | black 15% | 0 | 0 | 0 |
+| `sm` | black 8% | 4 | 0 | 2 |
+| `md` | black 12% | 8 | 0 | 4 |
+| `lg` | black 18% | 16 | 0 | 8 |
 
 ```swift
-RoundedRectangle(cornerRadius: theme.radius.lg)
-    .fill(theme.colors.surfaceElevated)
-    .shadow(
-        color: theme.shadows.md.color,
-        radius: theme.shadows.md.radius,
-        x: theme.shadows.md.x,
-        y: theme.shadows.md.y
-    )
+struct ElevatedBox: View {
+    @Environment(\.dfTheme) private var theme
+
+    var body: some View {
+        let shadow = theme.shadows.md
+        Color.clear
+            .frame(width: 80, height: 80)
+            .background(theme.colors.surfaceElevated)
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+}
+```
+
+## Animation Tokens
+
+`DFAnimationTokens` (`Animation`): `fast` = `.easeInOut(duration: 0.15)`, `default` = `.easeInOut(duration: 0.25)`, `slow` = `.easeInOut(duration: 0.4)`, `spring` = `.spring(response: 0.42, dampingFraction: 0.82)`. The `spring` token is the popup entrance animation. Note that `default` is a keyword, so write `theme.animation.default` (property access works) but backtick it in a declaration.
+
+## Material Tokens
+
+`DFMaterialTokens` holds `surfaceMaterial` (default `.regularMaterial`), `elevatedMaterial` (default `.thickMaterial`) and `preferLiquidGlass` (default `true`). The type is not availability-gated. It is read by the `.glass` styles; see [[Liquid-Glass]].
+
+```swift
+struct NoGlassRoot: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        theme.materials.preferLiquidGlass = false
+        return Text("No glass").dfTheme(theme)
+    }
+}
 ```
 
 ---
 
 ## Component Tokens
 
-`DFComponentTokens` holds per-component overrides for sizing, padding, and typography. Every property is optional (`CGFloat?`). A `nil` value means "inherit from the global token."
+`DFComponentTokens` (`theme.components`) has 26 properties, each a struct in which every field is optional. A `nil` field inherits from the theme's regular spacing, radius or typography tokens (or from a documented built-in value), so you override only what you need.
 
-| Component | Overridable properties |
-|---|---|
-| `button` | `cornerRadius`, `horizontalPadding`, `verticalPadding`, `labelStyle` |
-| `textField` | `cornerRadius`, `horizontalPadding`, `verticalPadding`, `inputStyle`, `labelStyle` |
-| `card` | `cornerRadius`, `padding` |
-| `avatar` | `defaultSize`, `borderWidth` |
-| `badge` | `cornerRadius`, `horizontalPadding`, `verticalPadding` |
-| `icon` | `defaultSize` |
+| Property | Struct | Fields (nil default) |
+|---|---|---|
+| `button` | `DFButtonTokens` | `cornerRadius` (radius.md), `horizontalPadding` (spacing.lg), `verticalPadding` (spacing.md), `labelStyle` (typography.label) |
+| `textField` | `DFTextFieldTokens` | `cornerRadius` (radius.md), `horizontalPadding` (spacing.md), `verticalPadding` (spacing.sm), `inputStyle` (typography.body), `labelStyle` (typography.caption) |
+| `card` | `DFCardTokens` | `cornerRadius` (radius.lg), `padding` (spacing.lg) |
+| `avatar` | `DFAvatarTokens` | `defaultSize` (40), `borderWidth` (0) |
+| `badge` | `DFBadgeTokens` | `cornerRadius` (radius.full), `horizontalPadding`, `verticalPadding` |
+| `chip` | `DFChipTokens` | `cornerRadius` (radius.full), `horizontalPadding`, `verticalPadding`, `iconSpacing` |
+| `rating` | `DFRatingTokens` | `starSize` (16), `spacing` (spacing.xs) |
+| `price` | `DFPriceTokens` | `spacing` (spacing.xs) |
+| `priceSummary` | `DFPriceSummaryTokens` | `rowSpacing` (spacing.xs) |
+| `entityRow` | `DFEntityRowTokens` | `mediaSize` (40) |
+| `entityCard` | `DFEntityCardTokens` | `mediaHeight` (120) |
+| `grid` | `DFGridTokens` | `spacing` (spacing.sm) |
+| `carousel` | `DFCarouselTokens` | `spacing` (spacing.sm) |
+| `quantityStepper` | `DFQuantityStepperTokens` | `buttonSize` (28 bordered / 24 compact), `cornerRadius` (radius.full) |
+| `banner` | `DFBannerTokens` | `cornerRadius` (radius.md), `padding` (spacing.md) |
+| `icon` | `DFIconTokens` | `defaultSize` (24) |
+| `divider` | `DFDividerTokens` | `lineWidth` (1) |
+| `progressBar` | `DFProgressBarTokens` | `trackHeight` (6) |
+| `skeleton` | `DFSkeletonTokens` | `defaultCornerRadius` (8), `shimmerBaseOpacity` (0.25), `shimmerHighlightOpacity` (0.55), `shimmerDuration` (1.4 s) |
+| `toggle` | `DFToggleTokens` | `checkboxSize` (20) |
+| `datePicker` | `DFDatePickerTokens` | `horizontalPadding` (spacing.md), `verticalPadding` (spacing.sm) |
+| `sidebar` | `DFSidebarTokens` | `itemCornerRadius` (radius.md), `iconSize` (16) |
+| `tabBar` | `DFTabBarTokens` | `iconSize` (22 standard / 24 minimal) |
+| `articleRow` | `DFArticleRowTokens` | `titleLines` (2) |
+| `bottomContainer` | `DFBottomContainerTokens` | `padding` (spacing.md), `cornerRadius` (radius.lg) |
+| `popup` | `DFPopupTokens` | `cornerRadius` (radius.lg), `padding` (spacing.lg), `maxWidth` (420), `backdropOpacity` (0.35) |
 
-```swift
-let toolbarComponents = DFComponentTokens(
-    button: DFButtonTokens(
-        cornerRadius:      6,
-        horizontalPadding: 10,
-        verticalPadding:   6
-    )
-)
-
-ToolbarView()
-    .dfTheme(DFTheme(components: toolbarComponents))
-```
-
----
-
-## Built-in Theme Presets
-
-### Default
-
-Uses platform semantic colors and the standard token scale. Adapts to light and dark mode via UIKit/AppKit adaptive colors.
-
-**Personality:** Invisible — looks right on every platform out of the box.
-
-### Slate
-
-A cool blue-grey palette built for professional and productivity interfaces.
-
-**Light primary:** `#1C3D5A` (deep navy) · **Dark primary:** `#63B5F6` (sky blue)
+Each struct has a memberwise-style `init` with every parameter defaulted to `nil`, and a `static let default`.
 
 ```swift
-ContentView().dfThemePreset(.slate)
-
-ContentView().dfTheme(.slateLight)   // always light
-ContentView().dfTheme(.slateDark)    // always dark
+struct SharpButtons: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        theme.components.button = DFButtonTokens(cornerRadius: 4)
+        theme.components.card = DFCardTokens(padding: 20)
+        theme.components.popup.maxWidth = 360
+        return DFButton("Save") { }.dfTheme(theme)
+    }
+}
 ```
-
-### Aurora
-
-A vibrant violet preset with soft shadows and generously rounded corners.
-
-**Light primary:** `#6C47FF` · **Dark primary:** `#A78BFA` (soft lavender)
-
-```swift
-ContentView().dfThemePreset(.aurora)
-```
-
-### Copper
-
-A warm earth-tone palette with tight corner radii and the strongest shadow scale.
-
-**Light primary:** `#C4623E` (terracotta) · **Dark primary:** `#F4A261` (warm amber)
-
-```swift
-ContentView().dfThemePreset(.copper)
-```
-
-### Sage
-
-A natural forest-green palette with the most generous corner radii and the most subtle shadows.
-
-**Light primary:** `#2D6A4F` (forest green) · **Dark primary:** `#74C69D` (mint green)
-
-```swift
-ContentView().dfThemePreset(.sage)
-```
-
-### Preset Summary
-
-| Preset | Radius md | Shadow sm opacity | Primary (Light) | Primary (Dark) |
-|---|---|---|---|---|
-| Default | 8 | 8% | System blue | System blue |
-| Slate | 8 | 8% | Deep navy | Sky blue |
-| Aurora | 10 | 6% | Vibrant violet | Soft lavender |
-| Copper | 6 | 12% | Terracotta | Warm amber |
-| Sage | 12 | 4% | Forest green | Mint green |
-| Garnet | 6 | 12% | Deep garnet red | Bright red |
 
 ---
 
 ## Custom Themes
 
-### Minimal Override (Just Colors)
+Start from a preset theme and mutate, or build a `DFTheme` from token structs. Every token type has a defaulted `init`, so pass only what you change:
 
 ```swift
-let midnightTheme = DFTheme(
-    colors: DFColorTokens(
-        primary:         Color(red: 0.18, green: 0.47, blue: 0.98),
-        accent:          Color(red: 0.35, green: 0.62, blue: 1.0),
-        background:      Color(red: 0.05, green: 0.06, blue: 0.12),
-        surface:         Color(red: 0.09, green: 0.11, blue: 0.20),
-        surfaceElevated: Color(red: 0.13, green: 0.16, blue: 0.28),
-        textPrimary:     Color(red: 0.92, green: 0.94, blue: 1.0),
-        textSecondary:   Color(red: 0.55, green: 0.62, blue: 0.78),
-        textDisabled:    Color(red: 0.28, green: 0.33, blue: 0.48),
-        border:          Color(red: 0.16, green: 0.20, blue: 0.34),
-        interactiveFill:     Color(red: 0.18, green: 0.47, blue: 0.98),
-        interactiveHover:    Color(red: 0.18, green: 0.47, blue: 0.98).opacity(0.85),
-        interactivePressed:  Color(red: 0.18, green: 0.47, blue: 0.98).opacity(0.70),
-        interactiveDisabled: Color(red: 0.12, green: 0.16, blue: 0.27),
-        destructive: Color(red: 0.94, green: 0.32, blue: 0.31),
-        success:     Color(red: 0.40, green: 0.73, blue: 0.42),
-        warning:     Color(red: 1.0,  green: 0.66, blue: 0.15),
-        info:        Color(red: 0.40, green: 0.72, blue: 0.97),
-        respectsColorScheme: false
-    )
-)
-
-ContentView()
-    .dfTheme(midnightTheme)
+struct BrandRoot: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        theme.colors.primary = .teal
+        theme.colors.interactiveFill = .teal
+        theme.radius = DFRadiusTokens(md: 14)
+        return DFButton("Continue") { }.dfTheme(theme)
+    }
+}
 ```
-
-### Building a Light/Dark Pair as a DFThemePreset
 
 ```swift
-let myPreset = DFThemePreset(
-    light: myLightTheme,
-    dark:  myDarkTheme
-)
-
-ContentView()
-    .dfThemePreset(myPreset)
+struct FromScratch: View {
+    var body: some View {
+        Text("Custom")
+            .dfTheme(DFTheme(
+                colors: DFColorTokens(primary: .indigo, accent: .indigo, interactiveFill: .indigo),
+                spacing: DFSpacingTokens(md: 20),
+                radius: DFRadiusTokens(md: 14)
+            ))
+    }
+}
 ```
+
+Build your own light/dark pair with `DFThemePreset(light:dark:)`; it exposes `light`, `dark` and `resolve(for:)`:
+
+```swift
+extension DFThemePreset {
+    static let brand: DFThemePreset = {
+        var light = DFTheme.slateLight
+        light.colors.primary = .teal
+        var dark = DFTheme.slateDark
+        dark.colors.primary = .mint
+        return DFThemePreset(light: light, dark: dark)
+    }()
+}
+
+struct BrandApp: View {
+    var body: some View {
+        Text("Brand").dfThemePreset(.brand)
+    }
+}
+```
+
+Only the `default` theme's colors adapt to the system automatically (through system colors). The presets are fixed light/dark palettes chosen by `dfThemePreset`. If you use `.dfTheme(.slateLight)` you get the light palette regardless of the system appearance.
 
 ---
 
-## Dark Mode and Color Scheme Adaptation
+## Pro
 
-DesignFoundation supports two distinct adaptation strategies, controlled per theme by `DFColorTokens.respectsColorScheme`.
-
-**Strategy 1 — System Adaptive (Default Theme):** When `respectsColorScheme = true`, color tokens are backed by platform semantic colors that automatically shift between light and dark values.
-
-**Strategy 2 — Explicit Light/Dark Pair (Presets):** When `respectsColorScheme = false`, the `DFThemePreset` mechanism holds two separate `DFTheme` values and resolves the correct one via `.dfThemePreset(_:)`.
-
-Do not combine both strategies in one preset — set the same `respectsColorScheme` value across both light and dark variants.
-
----
-
-*If you need production-ready auth screens, full vertical layouts, or shell layouts already matched to your theme, DesignFoundation Pro ships these ready to drop in. See https://nerdsnipe-inc.github.io/design-foundation/pro/ for details.*
+The paid [DesignFoundationPro](https://nerdsnipe-inc.github.io/design-foundation/pro/) package (private, licensed) builds its blocks, screens and shells on this same `DFTheme`, so one theme change restyles them too.

@@ -1,28 +1,8 @@
 # Theme Presets
 
-Every DesignFoundation theme is a **light/dark pair** — a `DFThemePreset` bundles two `DFTheme` instances and resolves the correct variant at runtime by reading the system color scheme (`@Environment(\.colorScheme)`). You never branch on `colorScheme` yourself; you apply a preset and the framework handles the rest.
+DesignFoundation ships **five** theme presets: `.slate`, `.aurora`, `.copper`, `.sage` and `.garnet`. Each is a `DFThemePreset`, a light/dark pair, which makes **ten** ready-made `DFTheme` values. Every value on this page is read from `Sources/DesignFoundation/Core/Theme/Presets/`. Hex codes are the source RGB floats rounded to 8-bit.
 
-Presets encode more than color. Each one ships with a calibrated radius scale, shadow opacity, and typographic character that work together to create a coherent aesthetic. Swapping `.slate` for `.copper` changes how the entire app feels, not just its palette.
-
-> **Related pages:** [[Theming]] · [[Style-System]] · [[Swift-6-Concurrency]]
-
----
-
-## Contents
-
-1. [Applying Presets](#applying-presets)
-2. [Default](#default-preset)
-3. [Slate](#slate-preset)
-4. [Aurora](#aurora-preset)
-5. [Copper](#copper-preset)
-6. [Sage](#sage-preset)
-7. [Garnet](#garnet-preset)
-8. [Comparison Table](#comparison-table)
-9. [Choosing a Preset](#choosing-a-preset)
-10. [Building a Custom Preset](#building-a-custom-preset)
-11. [Previewing in Xcode Canvas](#previewing-in-xcode-canvas)
-12. [Runtime Preset Switching](#runtime-preset-switching)
-13. [Per-Platform Preset Overrides](#per-platform-preset-overrides)
+Related pages: [[Theming]] for the token API, [[Style-System]] for component styles, [[Liquid-Glass]] for `.glass`.
 
 ---
 
@@ -30,446 +10,252 @@ Presets encode more than color. Each one ships with a calibrated radius scale, s
 
 ### Auto-resolving modifier
 
-```swift
-// Resolves light or dark variant based on the system color scheme
-ContentView()
-    .dfThemePreset(.slate)
-```
+`.dfThemePreset(_:)` picks `light` or `dark` from the environment `colorScheme`:
 
-Apply this modifier at the **scene root** — typically on the view returned by your `WindowGroup` body. All DesignFoundation components in the subtree inherit the resolved theme automatically via `@Environment(\.dfTheme)`.
+```swift
+struct AppRoot: View {
+    var body: some View {
+        Text("Hello")
+            .dfThemePreset(.copper)
+    }
+}
+```
 
 ### Forcing a specific variant
 
-```swift
-// Always light — ignores system setting
-ContentView().dfTheme(.slateLight)
+Use `.dfTheme(_:)` with one of the ten static themes on `DFTheme`:
 
-// Always dark — ignores system setting
-ContentView().dfTheme(.slateDark)
+| Preset | Light | Dark |
+|---|---|---|
+| Slate | `DFTheme.slateLight` | `DFTheme.slateDark` |
+| Aurora | `DFTheme.auroraLight` | `DFTheme.auroraDark` |
+| Copper | `DFTheme.copperLight` | `DFTheme.copperDark` |
+| Sage | `DFTheme.sageLight` | `DFTheme.sageDark` |
+| Garnet | `DFTheme.garnetLight` | `DFTheme.garnetDark` |
+
+```swift
+struct DarkOnly: View {
+    var body: some View {
+        Text("Always dark")
+            .dfTheme(.garnetDark)
+    }
+}
 ```
 
-Each preset exposes named `DFTheme` constants following the `<preset><Variant>` pattern: `.defaultLight` / `.defaultDark`, `.slateLight` / `.slateDark`, `.auroraLight` / `.auroraDark`, `.copperLight` / `.copperDark`, `.sageLight` / `.sageDark`, `.garnetLight` / `.garnetDark`.
+`DFThemePreset` also exposes `light`, `dark` and `resolve(for: ColorScheme) -> DFTheme` if you need the value itself.
 
 ### Sub-tree override
 
-A preset applied to any view overrides the parent theme for that subtree only. The rest of the app is unaffected.
-
 ```swift
-VStack {
-    MainContent()          // inherits app-level .slate
-
-    PromoSection()
-        .dfThemePreset(.copper)   // warm earth tones for this block only
-}
-```
-
-### Runtime switching
-
-```swift
-@State private var preset: DFThemePreset = .slate
-
-var body: some View {
-    ContentView()
-        .dfThemePreset(preset)
-}
-```
-
----
-
-## Default Preset
-
-**Personality.** Default delegates to SwiftUI's semantic color system — `Color.primary`, `Color.accentColor`, `Color.background`. It carries no opinionated hue of its own, blending into any context and respecting the user's system accent color.
-
-| Token | Value |
-|-------|-------|
-| Primary (light) | System accent |
-| Primary (dark) | System accent |
-| `radius.md` | 8 pt |
-| Shadow opacity | 8% |
-
-**Ideal for:** utilities, productivity tools, developer tools, apps that must match the OS exactly, prototypes before a brand palette is decided.
-
-```swift
-ContentView().dfThemePreset(.default)
-```
-
----
-
-## Slate Preset
-
-**Personality.** A cool, authoritative presence rooted in deep navy and clear sky blue. In light mode, the deep navy primary communicates trust and expertise. In dark mode, sky blue lifts the palette into something crisp and legible. The character is measured, structured, and confident.
-
-| Token | Value |
-|-------|-------|
-| Primary (light) | `#1C3D5A` — deep navy |
-| Primary (dark) | `#63B5F6` — sky blue |
-| `radius.md` | 8 pt |
-| Shadow opacity | 8% |
-
-**Ideal for:** finance, B2B SaaS, analytics dashboards, enterprise productivity.
-
-```swift
-struct PortfolioCard: View {
-    let symbol: String
-    let change: Double
-
+struct Mixed: View {
     var body: some View {
-        DFCard {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    DFText(symbol, style: .headline)
-                    DFText("Today's change", style: .caption)
-                }
-                Spacer()
-                DFBadge(
-                    text: change >= 0 ? "+\(change)%" : "\(change)%",
-                    color: change >= 0 ? .green : .red
-                )
-            }
+        VStack {
+            DFButton("App preset") { }
+            DFButton("Aurora section") { }
+                .dfThemePreset(.aurora)
         }
         .dfThemePreset(.slate)
     }
 }
 ```
 
----
+### Runtime switching
 
-## Aurora Preset
-
-**Personality.** Bold violet and soft lavender — a palette built for imagination. In light mode, saturated violet pulses with creative energy. In dark mode, soft lavender is dreamy and ethereal. The radius scale is more generous than Default and Slate, rounding corners into something fluid and inviting. The lightest shadow depth of all presets lets surfaces float.
-
-| Token | Value |
-|-------|-------|
-| Primary (light) | `#6C47FF` — bold violet |
-| Primary (dark) | `#A78BFA` — soft lavender |
-| `radius.md` | 10 pt |
-| Shadow opacity | 6% |
-
-**Ideal for:** creative tools, AI-powered apps, social platforms, journaling, education.
+`DFThemePreset` is a plain value, so keep it in `@State` (or your own model) and pass it to the modifier:
 
 ```swift
-struct IdeaCard: View {
-    @State private var query = ""
-
-    var body: some View {
-        DFCard {
-            VStack(spacing: 16) {
-                DFText("Your Creative Space", style: .headline)
-                DFTextField("Search ideas…", text: $query, leadingIcon: "sparkles")
-                DFButton("New Idea", icon: "plus") { addIdea() }
+struct Switcher: View {
+    enum Choice: String, CaseIterable, Identifiable {
+        case slate, aurora, copper, sage, garnet
+        var id: String { rawValue }
+        var preset: DFThemePreset {
+            switch self {
+            case .slate: .slate
+            case .aurora: .aurora
+            case .copper: .copper
+            case .sage: .sage
+            case .garnet: .garnet
             }
         }
-        .dfThemePreset(.aurora)
+    }
+
+    @State private var choice: Choice = .slate
+
+    var body: some View {
+        VStack {
+            Picker("Preset", selection: $choice) {
+                ForEach(Choice.allCases) { Text($0.rawValue.capitalized).tag($0) }
+            }
+            DFButton("Themed button") { }
+        }
+        .dfThemePreset(choice.preset)
     }
 }
 ```
 
 ---
 
-## Copper Preset
+## What a Preset Changes
 
-**Personality.** Terracotta and warm amber — tactile and warm. Light mode recalls handmade ceramics and sun-dried clay. Dark mode glows like embers. The tightest radius scale gives Copper a structured, handcrafted look. The strongest shadow opacity adds tangible depth to every surface.
+All presets change `colors`; Aurora, Copper, Sage and Garnet also change `radius` and `shadows`. **No preset changes** `typography`, `spacing`, `animation`, `components` or `materials`; those stay at their defaults. Every preset color set has `respectsColorScheme: false`. Slate uses the default radius and shadows.
 
-| Token | Value |
-|-------|-------|
-| Primary (light) | `#C4623E` — terracotta |
-| Primary (dark) | `#F4A261` — warm amber |
-| `radius.md` | 6 pt |
-| Shadow opacity | 12% |
+| Preset | radius `sm` / `md` / `lg` | shadow `sm` (opacity, radius, y) | shadow `md` | shadow `lg` |
+|---|---|---|---|---|
+| Default | 4 / 8 / 12 | 8%, 4, 2 | 12%, 8, 4 | 18%, 16, 8 |
+| Slate | 4 / 8 / 12 (default) | default | default | default |
+| Aurora | 4 / 10 / 16 | 6%, 6, 2 | 8%, 12, 4 | 12%, 20, 6 |
+| Copper | 3 / 6 / 10 | 12%, 3, 3 | 16%, 6, 5 | 22%, 12, 10 |
+| Sage | 6 / 12 / 18 | 4%, 8, 1 | 6%, 16, 3 | 10%, 24, 5 |
+| Garnet | 4 / 6 / 8 | 8%, 2, 1 | 12%, 6, 3 | 18%, 12, 6 |
 
-**Ideal for:** food and recipe apps, hospitality, lifestyle e-commerce, wellness, travel.
+`radius.none` is 0 and `radius.full` is 9999 in every preset; `shadows.none` is `.none`.
 
-```swift
-struct RecipeCard: View {
-    let recipe: Recipe
+## Slate
 
-    var body: some View {
-        DFCard {
-            VStack(alignment: .leading, spacing: 8) {
-                DFText(recipe.name, style: .headline)
-                HStack {
-                    DFIcon("clock", size: .sm)
-                    DFText("\(recipe.minutes) min", style: .caption)
-                    DFBadge(text: recipe.difficulty)
-                }
-                DFButton("View Recipe") { openRecipe() }
-            }
-        }
-        .dfThemePreset(.copper)
-    }
-}
-```
+Cool blue-grey; the default choice for professional and productivity interfaces. Uses default radius and shadows.
 
----
+| Token | Light | Dark |
+|---|---|---|
+| `primary` | `#1C3D5A` | `#64B5F6` |
+| `secondary` | `#546E7A` | `#78909C` |
+| `accent` | `#386DC3` | `#82C4FF` |
+| `interactiveFill` | `#1E3D7D` | `#64B5F6` |
+| `background` | `#E4E7EB` | `#0F1923` |
+| `surface` | `#ECEEF1` | `#1C2B3A` |
+| `surfaceElevated` | `#F5F6F8` | `#243447` |
+| `textPrimary` | `#0D1B2A` | `#E8F0F8` |
+| `textSecondary` | `#546E7A` | `#90A4AE` |
+| `border` | `#C2CCD6` | `#2E4057` |
+| `destructive` / `success` / `warning` / `info` | `#E53935` / `#2E7D32` / `#F57C00` / `#0277BD` | `#EF5350` / `#66BB6A` / `#FFA726` / `#29B6F6` |
 
-## Sage Preset
+## Aurora
 
-**Personality.** Forest green grounds the light palette in something ancient and living; mint green in dark mode refreshes without demanding attention. The most generous radius scale curves every surface into something rounded and unhurried. The near-imperceptible shadow creates an interface that feels like ambient light, not a spotlight. Sage communicates calm, health, and intentionality.
+Vibrant violet with soft, diffuse shadows; for creative and expressive UIs.
 
-| Token | Value |
-|-------|-------|
-| Primary (light) | `#2D6A4F` — forest green |
-| Primary (dark) | `#74C69D` — mint green |
-| `radius.md` | 12 pt |
-| Shadow opacity | 4% |
+| Token | Light | Dark |
+|---|---|---|
+| `primary` (= `interactiveFill`) | `#6C47FF` | `#A78BFA` |
+| `secondary` | `#9B72CF` | `#7C6BAD` |
+| `accent` | `#A78BFA` | `#C4B5FD` |
+| `background` | `#FAFAFA` | `#0D0A1E` |
+| `surface` | `#F3F0FF` | `#1A1535` |
+| `surfaceElevated` | `#FFFFFF` | `#241D47` |
+| `textPrimary` | `#1A0A4F` | `#EDE9FF` |
+| `textSecondary` | `#6B5FA0` | `#9D8FD4` |
+| `border` | `#D9D1F5` | `#2E2557` |
+| `destructive` / `success` / `warning` / `info` | `#E53935` / `#2E7D32` / `#F57C00` / `#6C47FF` | `#EF5350` / `#66BB6A` / `#FFA726` / `#A78BFA` |
 
-**Ideal for:** health and fitness, meditation, sustainability, personal finance, nature apps.
+## Copper
 
-```swift
-struct WellnessCheckIn: View {
-    @State private var mood: Double = 0.7
-    @State private var notes = ""
+Warm earth tones with tight radii and strong, low-blur shadows.
 
-    var body: some View {
-        DFCard {
-            VStack(alignment: .leading, spacing: 16) {
-                DFText("How are you feeling?", style: .headline)
-                DFSlider(value: $mood, in: 0...1, label: "Mood")
-                DFTextField("Any notes for today…", text: $notes, leadingIcon: "leaf")
-                DFButton("Save check-in") { saveCheckIn() }
-            }
-        }
-        .dfThemePreset(.sage)
-    }
-}
-```
+| Token | Light | Dark |
+|---|---|---|
+| `primary` (= `interactiveFill`) | `#C4622D` | `#F4A261` |
+| `secondary` | `#8D6E63` | `#A1887F` |
+| `accent` | `#E8894B` | `#FFB74D` |
+| `background` | `#FBF8F5` | `#1A1008` |
+| `surface` | `#F5EDE3` | `#2C1F12` |
+| `surfaceElevated` | `#FFFAF6` | `#3D2C1C` |
+| `textPrimary` | `#2C1810` | `#FFF3E8` |
+| `textSecondary` | `#8D6E63` | `#BFA090` |
+| `border` | `#E3D0C3` | `#4A3020` |
+| `destructive` / `success` / `warning` / `info` | `#C62828` / `#2E7D32` / `#E65100` / `#1565C0` | `#EF5350` / `#66BB6A` / `#FFA726` / `#64B5F6` |
 
----
+## Sage
 
-## Garnet Preset
+Natural green with generous radii and very subtle, wide shadows; a calm aesthetic.
 
-**Personality.** A bold, saturated red on neutral grey surfaces: confident and gallery-clean rather than warm or earthy (contrast with Copper). Dark mode keeps a brightened red for legibility instead of shifting to a neutral accent. A tight radius scale keeps it editorial.
+| Token | Light | Dark |
+|---|---|---|
+| `primary` (= `interactiveFill`) | `#2D6A4F` | `#74C69D` |
+| `secondary` | `#52796F` | `#6B9E8F` |
+| `accent` | `#52B788` | `#95D5B2` |
+| `background` | `#F7FAF7` | `#0A1A0F` |
+| `surface` | `#EDF4EE` | `#162B1C` |
+| `surfaceElevated` | `#FFFFFF` | `#1F3D27` |
+| `textPrimary` | `#0A2318` | `#E8F5EC` |
+| `textSecondary` | `#52796F` | `#80B090` |
+| `border` | `#C8DFCC` | `#1F4A2C` |
+| `destructive` / `success` / `warning` / `info` | `#C62828` / `#1B5E20` / `#F57C00` / `#01579B` | `#EF5350` / `#66BB6A` / `#FFA726` / `#64B5F6` |
 
-| Token | Value |
-|-------|-------|
-| Primary (light) | `#C8102E` — deep garnet red |
-| Primary (dark) | `#E8203E` — brightened red |
-| `radius.md` | 6 pt |
-| Shadow opacity | 12% |
+## Garnet
 
-**Ideal for:** editorial and media apps, retail, and brands that want a strong red accent.
+A bold, saturated red: confident and gallery-clean rather than warm or earthy (contrast Copper). Light uses `#F5F5F5` background with white cards; dark uses a near-black `#1C1C1C` background with a brightened red.
 
-```swift
-ContentView().dfThemePreset(.garnet)
-```
+| Token | Light | Dark |
+|---|---|---|
+| `primary` (= `accent` = `interactiveFill`) | `#C8102E` | `#E8203E` |
+| `secondary` | `#6B6B6B` | `#9B9B9B` |
+| `background` | `#F5F5F5` | `#1C1C1C` |
+| `surface` | `#FFFFFF` | `#292929` |
+| `surfaceElevated` | `#F0F0F0` | `#383838` |
+| `textPrimary` | `#2B2B2B` | `#F5F5F5` |
+| `textSecondary` | `#6B6B6B` | `#9B9B9B` |
+| `textDisabled` | `#A8A8A8` | `#5C5C5C` |
+| `border` | `#D4D4D4` | white at 12% opacity |
+| `interactiveDisabled` | `#E8E8E8` | `#333333` |
+| `destructive` | `#DC2626` | `#FF453A` |
+| `success` | `#208228` | `#32D74B` |
+| `warning` | `#E66C00` | `#FF9F0A` |
+| `info` | `#0F63BE` | `#0A84FF` |
 
----
-
-## Comparison Table
-
-| Preset | Primary (Light) | Primary (Dark) | `radius.md` | Shadow | Character |
-|--------|----------------|----------------|-------------|--------|-----------|
-| **Default** | System accent | System accent | 8 pt | 8% | Neutral, platform-native |
-| **Slate** | `#1C3D5A` navy | `#63B5F6` sky blue | 8 pt | 8% | Professional, authoritative |
-| **Aurora** | `#6C47FF` violet | `#A78BFA` lavender | 10 pt | 6% | Creative, luminous, airy |
-| **Copper** | `#C4623E` terracotta | `#F4A261` amber | 6 pt | 12% | Warm, tactile, grounded |
-| **Sage** | `#2D6A4F` forest | `#74C69D` mint | 12 pt | 4% | Calm, natural, open |
-| **Garnet** | `#C8102E` garnet red | `#E8203E` bright red | 6 pt | 12% | Bold, editorial, confident |
+For all presets, `interactiveHover` and `interactivePressed` are `interactiveFill` at 85% and 70% opacity (Garnet: 86% and 72%). `interactiveFill` equals `primary` in every preset except Slate light (`#1E3D7D`).
 
 ---
 
 ## Choosing a Preset
 
-| App domain | Recommended preset | Rationale |
-|------------|--------------------|-----------|
-| Finance / banking | `.slate` | Trust, authority, analytical precision |
-| Developer tools | `.slate` or `.default` | Structured, doesn't distract from content |
-| Creative / AI apps | `.aurora` | Bold, imaginative; signals innovation |
-| Social / community | `.aurora` | Inviting, modern, emotionally warm |
-| Food / hospitality | `.copper` | Earthy warmth matches culinary context |
-| E-commerce (lifestyle) | `.copper` | Artisanal quality feel |
-| Health / fitness | `.sage` | Calm, trustworthy; green carries wellness |
-| Meditation / mindfulness | `.sage` | Minimal shadow and open radius reinforce tranquility |
-| Utilities | `.default` | Matches system expectations |
-| Education | `.aurora` or `.sage` | Aurora for engagement; Sage for focus |
-
-> **Tip:** choose by emotional register: **trustworthy → .slate**, **expressive → .aurora**, **warm → .copper**, **calm → .sage**, **bold → .garnet**, **native → .default**.
+| If your app is... | Try |
+|---|---|
+| Professional, data-dense, neutral | `.slate` |
+| Creative, expressive, playful | `.aurora` |
+| Warm, editorial, grounded | `.copper` |
+| Calm, wellness, natural | `.sage` |
+| Bold, brand-red, gallery-clean | `.garnet` |
 
 ---
 
 ## Building a Custom Preset
 
-```swift
-import DesignFoundation
-
-let midnightLight = DFTheme(
-    colors: DFColorTokens(
-        primary:         Color(hex: "#2A3F8F"),
-        background:      Color(hex: "#F5F6FA"),
-        surface:         Color(hex: "#FFFFFF"),
-        surfaceElevated: Color(hex: "#ECEEF7"),
-        textPrimary:     Color(hex: "#111827"),
-        textSecondary:   Color(hex: "#6B7280"),
-        border:          Color(hex: "#D1D5EB"),
-        accent:          Color(hex: "#5B6FD4"),
-        success:         Color(hex: "#16A34A"),
-        warning:         Color(hex: "#D97706"),
-        error:           Color(hex: "#DC2626")
-    ),
-    radius: DFRadiusTokens(sm: 4, md: 9, lg: 16, full: 999),
-    shadow: DFShadowTokens(opacity: 0.08)
-)
-
-let midnightDark = DFTheme(
-    colors: DFColorTokens(
-        primary:         Color(hex: "#7B93E8"),
-        background:      Color(hex: "#0D1023"),
-        surface:         Color(hex: "#151929"),
-        surfaceElevated: Color(hex: "#1E2440"),
-        textPrimary:     Color(hex: "#F1F3FF"),
-        textSecondary:   Color(hex: "#9EA8CC"),
-        border:          Color(hex: "#2C3560"),
-        accent:          Color(hex: "#A0AEFF"),
-        success:         Color(hex: "#4ADE80"),
-        warning:         Color(hex: "#FCD34D"),
-        error:           Color(hex: "#F87171")
-    ),
-    radius: DFRadiusTokens(sm: 4, md: 9, lg: 16, full: 999),
-    shadow: DFShadowTokens(opacity: 0.12)
-)
-
-let midnightPreset = DFThemePreset(light: midnightLight, dark: midnightDark)
-
-// Apply like any built-in preset
-ContentView().dfThemePreset(midnightPreset)
-```
-
-> **Tip:** Extend `DFThemePreset` with a static property to get dot-shorthand:
->
-> ```swift
-> extension DFThemePreset {
->     static let midnight = DFThemePreset(light: midnightLight, dark: midnightDark)
-> }
->
-> ContentView().dfThemePreset(.midnight)
-> ```
-
----
-
-## Previewing in Xcode Canvas
-
-`DFThemePreset` conforms to `CaseIterable`, so you can render all five built-in presets in a single `#Preview` block:
+Copy a preset's theme, change what you need, and wrap the pair in `DFThemePreset(light:dark:)`:
 
 ```swift
-#Preview("All Presets") {
-    ScrollView {
-        VStack(spacing: 24) {
-            ForEach(DFThemePreset.allCases) { preset in
-                VStack(alignment: .leading, spacing: 8) {
-                    DFText(preset.name, style: .caption)
-                        .padding(.horizontal)
-                    MyCardComponent()
-                        .dfThemePreset(preset)
-                }
-            }
-        }
-        .padding(.vertical)
-    }
-}
-```
+extension DFThemePreset {
+    static let ocean: DFThemePreset = {
+        var light = DFTheme.slateLight
+        light.colors.primary = .blue
+        light.colors.interactiveFill = .blue
+        light.radius = DFRadiusTokens(sm: 6, md: 12, lg: 18)
 
-For light/dark comparison of a single preset:
+        var dark = DFTheme.slateDark
+        dark.colors.primary = .cyan
+        dark.colors.interactiveFill = .cyan
+        dark.radius = light.radius
 
-```swift
-#Preview("Slate — Light and Dark") {
-    HStack(spacing: 0) {
-        MyCardComponent()
-            .dfTheme(.slateLight)
-            .frame(maxWidth: .infinity)
-        MyCardComponent()
-            .dfTheme(.slateDark)
-            .frame(maxWidth: .infinity)
-            .preferredColorScheme(.dark)
-    }
-}
-```
-
----
-
-## Runtime Preset Switching
-
-```swift
-import DesignFoundation
-import Observation
-
-@Observable
-final class AppSettings {
-    var themePreset: DFThemePreset = .slate
-
-    private let key = "app.themePreset"
-
-    init() {
-        if let saved = UserDefaults.standard.string(forKey: key),
-           let preset = DFThemePreset.allCases.first(where: { $0.name == saved }) {
-            themePreset = preset
-        }
-    }
-
-    func save() {
-        UserDefaults.standard.set(themePreset.name, forKey: key)
-    }
+        return DFThemePreset(light: light, dark: dark)
+    }()
 }
 
-@main
-struct MyApp: App {
-    @State private var settings = AppSettings()
-
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .environment(settings)
-                .dfThemePreset(settings.themePreset)
-        }
-    }
-}
-
-struct AppearanceSettingsView: View {
-    @Environment(AppSettings.self) private var settings
-
+struct OceanApp: View {
     var body: some View {
-        DFCard {
-            VStack(alignment: .leading, spacing: 16) {
-                DFText("Appearance", style: .headline)
-
-                DFPicker(
-                    "Theme",
-                    selection: Bindable(settings).themePreset,
-                    options: DFThemePreset.allCases
-                )
-
-                // Live preview of the selected theme
-                PreviewTile()
-                    .dfThemePreset(settings.themePreset)
-
-                DFButton("Save") { settings.save() }
-            }
-        }
-        .padding()
+        Text("Ocean").dfThemePreset(.ocean)
     }
 }
 ```
 
----
+## Per-platform overrides
 
-## Per-Platform Preset Overrides
+There is no preset API for per-platform values. Build the theme in code with `#if os(...)` in your own app:
 
 ```swift
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            #if os(macOS)
-            ContentView().dfThemePreset(.slate)   // professional on desktop
-            #else
-            ContentView().dfThemePreset(.aurora)  // warmer on mobile
-            #endif
-        }
+struct PlatformRoot: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        #if os(macOS)
+        theme.components.sidebar = DFSidebarTokens(itemCornerRadius: 6)
+        #endif
+        return Text("Platform").dfTheme(theme)
     }
 }
 ```
-
-> **visionOS note:** `.aurora` is particularly well-suited to visionOS — its light shadows and generous radius feel at home in a spatial context. `.sage` and `.default` also translate well. `.copper`'s strong shadows can feel heavy in mixed reality.
-
----
-
-*See also: [[Theming]] · [[Style-System]] · [[Swift-6-Concurrency]] · [[Liquid-Glass]]*

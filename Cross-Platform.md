@@ -1,320 +1,107 @@
 # Cross-Platform
 
-DesignFoundation is designed to work identically on iOS 18+, macOS 15+, and visionOS 2+. This page explains how that works, where the seams are, and when you need a platform guard in your own code.
+DesignFoundation targets iOS 18+, macOS 15+ and visionOS 2+ (`Package.swift` declares `.iOS(.v18)`, `.macOS(.v15)`, `.visionOS(.v2)`). Almost every component is written once in plain SwiftUI and has no platform code at all. This page lists the places where the source does branch, so you know exactly where the seams are and when you need a platform guard in your own code.
 
-**Related pages:** [[Getting-Started]] · [[Theming]] · [[Navigation]] · [[Overlays-and-Feedback]]
+**Related pages:** [[Getting-Started]] · [[Theming]] · [[Navigation]] · [[Overlays-and-Feedback]] · [[Liquid-Glass]]
 
 ---
 
 ## DFPlatformContext
 
-`DFPlatformContext` is an internal type that captures the current rendering environment — platform, size class, display scale, and appearance — and injects it alongside `DFTheme` when you apply `.dfTheme(_:)` or `.dfThemePreset(_:)`.
+`.dfTheme(_:)` (and `.dfThemePreset(_:)`, which calls it) injects two environment values: `\.dfTheme` and `\.dfPlatformContext` (`Core/Modifiers/View+DFTheme.swift`). `DFPlatformContext` is a public `Sendable` struct with three stored properties:
 
-You do not create `DFPlatformContext` directly. It is populated automatically.
+| Property | Type | Value |
+|---|---|---|
+| `idiom` | `UIUserInterfaceIdiom` (or `Int` when UIKit is unavailable) | On iOS and visionOS, `UIDevice.current.userInterfaceIdiom`. On macOS, `.mac` (or `5` without UIKit). |
+| `horizontalSizeClass` | `UserInterfaceSizeClass` | The environment's `horizontalSizeClass` at the point `.dfTheme` is applied, or `.regular` when the environment has none. |
+| `isLiquidGlassAvailable` | `Bool` | `true` when `#available(iOS 26, macOS 26, *)` holds. |
 
-### Reading DFPlatformContext in Custom Views
+Because the check is written `#available(iOS 26, macOS 26, *)`, it is also `true` on visionOS, where the wildcard matches.
 
-```swift
-@Environment(\.dfPlatformContext) private var platform
+There is also `DFPlatformContext.current` (`@MainActor`), which resolves the same facts for the current process. Its `horizontalSizeClass` is hard-coded to `.regular` because a static property cannot read the environment; inside a view hierarchy read the environment value instead. Before `.dfTheme` is applied, `\.dfPlatformContext` holds a sentinel default (phone idiom on iOS/visionOS, `.regular`).
 
-var body: some View {
-    if platform.variant == .compact {
-        CompactLayout()
-    } else {
-        ExpandedLayout()
-    }
-}
-```
-
-### DFPlatformVariant
+**No built-in component reads `dfPlatformContext` in 1.7.1.** A search of `Sources/DesignFoundation` finds it only in the two files that define and inject it. It is exposed so your own views can branch on the same facts:
 
 ```swift
-public enum DFPlatformVariant: Sendable {
-    case automatic    // Let DF resolve the correct variant
-    case compact      // iPhone / iPod touch / compact-width iPad split view
-    case expanded     // iPad regular width / macOS
-    case immersive    // visionOS full-space
-}
-```
-
-DesignFoundation resolves the correct variant from `@Environment(\.horizontalSizeClass)` and `@Environment(\.sizeCategory)` internally. You read the resolved result via `platform.variant`.
-
-### Light and Dark Mode in Custom Views
-
-`DFPlatformContext` also carries `colorScheme`. For custom views that need to branch on appearance, prefer reading `@Environment(\.dfTheme)` with pre-resolved color tokens — they already reflect the current color scheme. Fall back to `platform.colorScheme` only when you need to make a non-token decision:
-
-```swift
-@Environment(\.dfTheme) private var theme
-@Environment(\.dfPlatformContext) private var platform
-
-var body: some View {
-    // Prefer this — tokens already resolve to the correct appearance
-    Text("Hello").foregroundStyle(theme.colors.textPrimary)
-
-    // Use this only for decisions tokens don't cover
-    Image(platform.colorScheme == .dark ? "hero-dark" : "hero-light")
-}
-```
-
----
-
-## The Zero-Guards Promise
-
-The following components work identically on iOS, macOS, and visionOS without any `#if os()` or `#available` guard in your call site:
-
-| Component | Platform behavior |
-|-----------|------------------|
-| `DFSidebar` | Sidebar on macOS / iPad regular; sheet/drawer on iPhone compact |
-| `DFTabBar` | Bottom tab bar on iPhone; compact tab strip on macOS |
-| `dfNavigationBar` | Toolbar + back-button on macOS; large/inline title on iOS |
-| `DFModal` | Center card on macOS; full/partial sheet on iOS |
-| `DFSheet` | Bottom sheet on iOS; popover-style on macOS |
-| `DFPopover` | Native popover with arrow on macOS; floating panel on iOS |
-| `DFTooltip` | `.help()` on macOS; long-press label on iOS |
-| All style `.glass` variants | Gated internally — falls back to `.default` on OS < 26 |
-
----
-
-## Before and After
-
-### Before DesignFoundation (manual guards)
-
-```swift
-struct RootView: View {
-    @State private var selectedTab = "home"
+struct AdaptiveHeader: View {
+    @Environment(\.dfPlatformContext) private var platform
 
     var body: some View {
-        #if os(macOS)
-        NavigationSplitView {
-            List(items, selection: $selectedItem) { item in
-                Label(item.label, systemImage: item.icon)
-            }
-        } detail: {
-            detailView(for: selectedItem)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("New") { createNew() }
-                    }
-                }
+        if platform.horizontalSizeClass == .compact {
+            DFText("Compact", scale: .headline)
+        } else {
+            DFText("Regular", scale: .title)
         }
-        #else
-        TabView(selection: $selectedTab) {
-            ForEach(tabs) { tab in
-                tabContent(for: tab.id)
-                    .tabItem { Label(tab.label, systemImage: tab.icon) }
-                    .tag(tab.id)
-            }
-        }
-        .tint(Color.blue)
-        #endif
     }
 }
 ```
 
-### After DesignFoundation
+## DFPlatformVariant
+
+`DFPlatformVariant` is a public `String`-backed, `Sendable`, `CaseIterable` enum with four cases: `automatic`, `compact`, `expanded` and `immersive`. It is declared in `Core/Platform/DFPlatformVariant.swift` and, as of 1.7.1, no component, environment key or modifier consumes it, so passing a variant changes nothing. Treat it as a reserved type, not a layout switch.
+
+---
+
+## Where components differ per platform
+
+These are all the `#if os(...)` branches in `Sources/DesignFoundation` outside the platform files themselves.
+
+| Component | iOS | macOS | visionOS |
+|---|---|---|---|
+| `.dfModal(isPresented:)` | `fullScreenCover` | `sheet` | `fullScreenCover` |
+| `.dfImageGallery(...)` | `fullScreenCover`, page-style `TabView` with page dots | `sheet` | `fullScreenCover` |
+| `.dfTooltip(_:)` | Long press shows the bubble; it hides after 2 s or on tap | Plain `.help(text)`; placement, delay and style are ignored | Same as iOS |
+| `.dfPopup` host | No extra key handling | Popup content is focusable and Escape dismisses it | No extra key handling |
+| `dfNavigationBar` | Title display mode applied; leading/trailing toolbar items use `.navigationBarLeading` / `.navigationBarTrailing` | `.navigation` / `.primaryAction` placements; standard style sets `toolbarBackground(..., for: .windowToolbar)` | Toolbar placements and bar background as iOS; no title display mode |
+| `DFPicker` `.wheel` style | Wheel | Menu | Menu (wheel only on iOS and watchOS) |
+| `DFDatePicker` `.wheel` style | Wheel | Graphical | Wheel |
+| `DFDataTable` | Scrollable row layout | Native `Table` when `columns` is non-empty and has at most 6 columns; scrollable layout otherwise. Focusable, with Return / double-click row activation and arrow-key navigation | Scrollable row layout |
+| `DFDataGrid` | Scrollable row layout | Same layout, plus focus, Return activation, arrow-key row navigation and double-click to edit | Same as iOS |
+
+`DFSidebar`, `DFTabBar`, `DFCard`, the primitives and the rest contain no platform conditionals, so they render the same SwiftUI on every platform.
+
+The default `DFColorTokens` initializer picks UIKit system colors on iOS/tvOS and AppKit ones otherwise (`DFColorTokens.swift`); the presets set explicit colors.
+
+---
+
+## Liquid Glass
+
+All `.glass` styles are annotated `@available(iOS 26, macOS 26, *)`. There is no automatic fallback: on an earlier OS the symbol cannot be used, so gate it yourself:
 
 ```swift
-struct RootView: View {
-    @State private var selection: String? = "home"
+struct GlassOrFilled: View {
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            DFButton("Save", style: .glass) { }
+        } else {
+            DFButton("Save") { }
+        }
+    }
+}
+```
+
+The popup and toast glass styles are the one exception in how they draw: on toolchains older than the Xcode 26 SDK they render with the frosted appearance instead. See [[Liquid-Glass]].
+
+---
+
+## When you need a platform guard
+
+You do not need guards to use DesignFoundation components. You need them only for your own code that calls APIs the package does not wrap, for example `WindowGroup(id:)`, `.windowStyle`, `@Environment(\.openWindow)` or AppKit/UIKit types:
+
+```swift
+struct OpenSiteButton: View {
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        DFSidebar(selection: $selection, sections: navSections) { id in
-            detailView(for: id)
-                .dfNavigationBar(title: title(for: id)) {
-                    DFButton("New") { createNew() }
-                        .dfButtonStyle(.tinted)
-                }
+        DFButton("Open site") {
+            if let url = URL(string: "https://example.com") { openURL(url) }
         }
     }
 }
 ```
 
----
+`@Environment(\.openURL)` is available on all three platforms, so it needs no `#if os(macOS)` / `NSWorkspace` branch.
 
-## When Platform Guards ARE Needed
+## Unverified
 
-`DFPlatformContext` handles component-level platform differences. Some app-level APIs don't have DF wrappers — those still need guards.
-
-### Scene Declarations (App entry point only)
-
-```swift
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .dfThemePreset(.slate)
-        }
-
-        #if os(macOS)
-        WindowGroup("Detail", id: "detail", for: String.self) { $id in
-            DetailView(id: id ?? "")
-        }
-        .defaultSize(width: 900, height: 700)
-        .windowStyle(.titleBar)
-        #endif
-    }
-}
-```
-
-### Opening Windows
-
-```swift
-// Never use NSWorkspace.shared.open() from a SwiftUI view
-// Use the cross-platform environment action:
-@Environment(\.openURL) private var openURL
-
-openURL(url)
-```
-
-```swift
-// Multi-window on macOS
-@Environment(\.openWindow) private var openWindow
-
-#if os(macOS)
-Button("Open Detail") {
-    openWindow(id: "detail", value: item.id)
-}
-#endif
-```
-
-### UIKit / AppKit-Only APIs
-
-If your code calls APIs that exist only on one platform, you still need guards:
-
-```swift
-// UIKit-only
-#if canImport(UIKit)
-UIApplication.shared.open(url)
-#endif
-
-// AppKit-only
-#if canImport(AppKit)
-NSWorkspace.shared.open(url)
-#endif
-```
-
-For URL opening specifically, always use `@Environment(\.openURL)` in SwiftUI — it works on all three platforms and avoids the guard entirely.
-
----
-
-## Targeting All Three Platforms — Complete Example
-
-```swift
-import SwiftUI
-import DesignFoundation
-
-// Package.swift declares:
-// .iOS(.v18), .macOS(.v15), .visionOS(.v2)
-
-@main
-struct CrossPlatformApp: App {
-    var body: some Scene {
-        WindowGroup {
-            AppRootView()
-                .dfThemePreset(.aurora)
-                .dfToast(queue: DFToastQueue.shared)
-        }
-
-        #if os(macOS)
-        Settings {
-            SettingsView()
-                .dfThemePreset(.aurora)
-        }
-        #endif
-    }
-}
-
-struct AppRootView: View {
-    @State private var selection: String? = "feed"
-
-    private let sections = [
-        DFSidebarSection(id: "main", title: "", items: [
-            DFSidebarItem(id: "feed",     icon: "list.bullet",      label: "Feed"),
-            DFSidebarItem(id: "explore",  icon: "magnifyingglass",  label: "Explore"),
-            DFSidebarItem(id: "messages", icon: "message.fill",     label: "Messages", badge: .count(3)),
-            DFSidebarItem(id: "profile",  icon: "person.fill",      label: "Profile"),
-        ]),
-    ]
-
-    var body: some View {
-        DFSidebar(selection: $selection, sections: sections) { id in
-            destination(for: id)
-                .dfNavigationBar(title: navTitle(for: id))
-        }
-    }
-
-    @ViewBuilder
-    private func destination(for id: String) -> some View {
-        switch id {
-        case "feed":     FeedView()
-        case "explore":  ExploreView()
-        case "messages": MessagesView()
-        case "profile":  ProfileView()
-        default:         ContentUnavailableView("Select a section", systemImage: "sidebar.left")
-        }
-    }
-
-    private func navTitle(for id: String) -> String {
-        switch id {
-        case "feed":     return "Feed"
-        case "explore":  return "Explore"
-        case "messages": return "Messages"
-        case "profile":  return "Profile"
-        default:         return ""
-        }
-    }
-}
-```
-
----
-
-## Build Configuration
-
-### Package.swift Deployment Targets
-
-```swift
-let package = Package(
-    name: "MyApp",
-    platforms: [
-        .iOS(.v18),
-        .macOS(.v15),
-        .visionOS(.v2),
-    ],
-    // …
-)
-```
-
-### Liquid Glass @available Guards
-
-DF's `.glass` style variants are gated internally with `@available(iOS 26, macOS 26, *)` checks. You only need explicit `@available` guards in your own code if you are calling iOS 26 / macOS 26 APIs directly outside of DF:
-
-```swift
-@available(iOS 26, macOS 26, *)
-struct MyGlassPanel: View {
-    // Calls a SwiftUI API that only exists in iOS 26
-    var body: some View {
-        Text("Glass panel")
-            .glassEffect(.regular)  // iOS 26-only SwiftUI API
-    }
-}
-```
-
-DF's `.glass` variant on `DFCard`, `DFButton`, etc., is NOT one of these cases — DF gates it internally and falls back gracefully. You do not need `@available` in your call site for DF components.
-
-### Info.plist Notes
-
-No DesignFoundation-specific Info.plist keys are required. Follow Apple's standard platform requirements for each target (e.g., `UILaunchScreen` for iOS, `NSPrincipalClass` for macOS AppKit apps).
-
-### Xcode Target Setup
-
-For a single multi-platform target (recommended):
-
-1. In your Xcode project, select the target.
-2. Under **General → Supported Destinations**, add iOS, macOS, and visionOS.
-3. Set deployment targets to iOS 18, macOS 15, visionOS 2.
-4. Under **Frameworks, Libraries, and Embedded Content**, confirm DesignFoundation is linked.
-
----
-
-*See also: [[Getting-Started]] · [[Theming]] · [[Navigation]] · [[Overlays-and-Feedback]] · [[Changelog]]*
+The table above is derived from reading source. It has not been checked by running each component on all three platforms.

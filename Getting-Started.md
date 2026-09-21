@@ -1,38 +1,37 @@
 # Getting Started
 
-DesignFoundation is a token-based SwiftUI design system. One `DFTheme` value lives in the SwiftUI environment, every component beneath it reads from that theme, and a brand update becomes a single-line change. This page walks you through installing the package, applying a theme, writing your first view, and understanding how the token system works.
+DesignFoundation is a token-based SwiftUI design system. One `DFTheme` value lives in the SwiftUI environment, every component beneath it reads from that theme, and a brand update becomes a single-line change. This page covers installing the package, applying a theme, writing a first view, and (at the end) adding DesignFoundation Pro.
+
+**Related pages:** [[Home]] · [[Theming]] · [[Theme-Presets]] · [[Style-System]] · [[Cross-Platform]]
 
 ---
 
 ## Requirements
 
+Taken from `Package.swift`:
+
 | Requirement | Minimum |
 |---|---|
-| Swift | 6.0 (strict concurrency enabled) |
+| swift-tools-version | 6.0 |
 | iOS | 18.0 |
 | macOS | 15.0 |
 | visionOS | 2.0 |
-| Xcode | 16.0 |
+| Xcode | 16 (the 1.7.1 release fixed building on the Xcode 16 toolchain; use 1.7.1 or later) |
 
-The package is Swift 6 strict-concurrency-safe. All public types that cross concurrency boundaries conform to `Sendable`. No `@unchecked Sendable` workarounds are needed in client code for normal usage.
+The library target is built with `.enableExperimentalFeature("StrictConcurrency")`. See [[Swift-6-Concurrency]].
 
-> **Liquid Glass styles** (`.glass` variants on `DFButton`, `DFCard`, `DFModal`, and others) require iOS 26+ / macOS 26+. All other functionality works on the minimum versions above.
+The `.glass` styles are annotated `@available(iOS 26, macOS 26, *)`; everything else works on the minimums above. See [[Liquid-Glass]].
 
 ---
 
 ## Installation
 
-### Xcode (recommended)
+### Xcode
 
-1. Open your project in Xcode.
-2. Choose **File → Add Package Dependencies…**
-3. Paste the repository URL into the search field:
-   ```
-   https://github.com/NerdSnipe-Inc/design-foundation
-   ```
-4. Set the dependency rule to **Up to Next Major Version**, starting from **1.7.0**.
-5. Click **Add Package**.
-6. In the target selection sheet, tick **DesignFoundation** next to your app target and click **Add Package**.
+1. **File > Add Package Dependencies...**
+2. Paste `https://github.com/NerdSnipe-Inc/design-foundation`.
+3. Dependency rule **Up to Next Major Version**, starting from `1.7.1`.
+4. Add the **DesignFoundation** product to your app target.
 
 ### Package.swift
 
@@ -50,7 +49,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/NerdSnipe-Inc/design-foundation",
-            from: "1.7.0"
+            from: "1.7.1"
         ),
     ],
     targets: [
@@ -64,255 +63,174 @@ let package = Package(
 )
 ```
 
-After resolving the package, import the module in any Swift file where you need it:
-
-```swift
-import DesignFoundation
-```
+Then `import DesignFoundation` in any file that uses it.
 
 ---
 
-## Theme Architecture Overview
+## Apply a theme at the scene root
 
-`DFTheme` is a value type (`struct`) that aggregates seven token namespaces:
-
-| Namespace | Type | Purpose |
-|---|---|---|
-| `colors` | `DFColorTokens` | Brand, surface, text, interactive, and feedback colors |
-| `typography` | `DFTypographyTokens` | Font, line spacing, and tracking for each text role |
-| `spacing` | `DFSpacingTokens` | Six named spacing steps from `xs` (4 pt) to `xxl` (32 pt) |
-| `radius` | `DFRadiusTokens` | Five named corner-radius steps from `none` to `full` |
-| `shadows` | `DFShadowTokens` | Four named shadow levels from `none` to `lg` |
-| `animation` | `DFAnimationTokens` | Three named easing curves: `fast`, `default`, `slow` |
-| `components` | `DFComponentTokens` | Per-component overrides for button, text field, card, avatar, badge, and icon |
-
-A `DFTheme` is injected into the SwiftUI environment with the `.dfTheme(_:)` modifier. Every DesignFoundation component reads from `@Environment(\.dfTheme)`. Change a token, every component that uses it updates — no manual wiring.
-
-`DFThemePreset` pairs a light `DFTheme` with a dark `DFTheme` and provides the `.dfThemePreset(_:)` convenience modifier, which resolves the correct variant automatically based on `@Environment(\.colorScheme)`.
-
----
-
-## Applying a Theme at the Scene Root
-
-### Using a preset (recommended starting point)
+`.dfThemePreset(_:)` picks the light or dark variant of a `DFThemePreset` from the environment color scheme and calls `.dfTheme(_:)`. Five presets ship: `.slate`, `.aurora`, `.copper`, `.sage` and `.garnet` (ten themes: each has a light and a dark variant). Palettes are in [[Theme-Presets]].
 
 ```swift
 import SwiftUI
 import DesignFoundation
 
+struct RootView: View {
+    var body: some View {
+        Text("Hello")
+    }
+}
+
 @main
 struct MyApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .dfThemePreset(.slate)
         }
     }
 }
 ```
 
-### Using a named theme directly
+To set one explicit theme instead of a light/dark pair, use `.dfTheme(_:)`:
 
 ```swift
-SomeSubView()
-    .dfTheme(.auroraDark)
-```
-
-### Building a custom theme
-
-```swift
-let brandTheme = DFTheme(
-    colors: DFColorTokens(
-        primary: Color(red: 0.2, green: 0.4, blue: 0.9),
-        accent: .orange
-    ),
-    radius: DFRadiusTokens(md: 16, lg: 24),
-    spacing: DFSpacingTokens(lg: 20, xl: 28)
-)
-
-ContentView()
-    .dfTheme(brandTheme)
-```
-
-### Mutating a single token from a preset
-
-```swift
-var theme = DFTheme.sageLight
-theme.colors.primary = .purple
-theme.radius.md = 20
-
-MyView().dfTheme(theme)
-```
-
----
-
-## Preset Reference
-
-Five presets ship in the box. Each one defines distinct color tokens, corner-radius tokens, and shadow tokens tuned to its visual personality.
-
-### `.slate` — Professional, neutral
-
-A cool blue-grey palette built for interfaces that need to communicate competence without asserting a strong brand color.
-
-```swift
-ContentView().dfThemePreset(.slate)
-```
-
-Fits well with: SaaS dashboards, developer tools, productivity apps, admin interfaces.
-
-### `.aurora` — Vibrant, expressive
-
-A violet primary color with softer, more diffuse shadows and slightly larger corner radii (md: 10, lg: 16).
-
-```swift
-ContentView().dfThemePreset(.aurora)
-```
-
-Fits well with: creative tools, social apps, design utilities, consumer entertainment.
-
-### `.copper` — Warm, grounded
-
-Earthy orange-brown primary with tight corner radii (md: 6, lg: 10) and heavier drop shadows.
-
-```swift
-ContentView().dfThemePreset(.copper)
-```
-
-Fits well with: finance apps, reading apps, editorial products, content-heavy interfaces.
-
-### `.sage` — Calm, natural
-
-A muted green palette with the most generous corner radii of any preset (md: 12, lg: 18, full: 9999) and the lightest shadows.
-
-```swift
-ContentView().dfThemePreset(.sage)
-```
-
-Fits well with: health, wellness, journaling, meditation, focus apps.
-
-### `.garnet` — Bold, editorial
-
-A saturated red palette (deep garnet `#C8102E` in light mode, brightened `#E8203E` in dark) on neutral grey surfaces, with a tight 6 pt medium radius. Confident and gallery-clean rather than warm or earthy.
-
-```swift
-ContentView().dfThemePreset(.garnet)
-```
-
-Fits well with: editorial and media apps, retail, brands that want a strong red accent without orange or brown undertones.
-
----
-
-## A Minimal App
-
-```swift
-import SwiftUI
-import DesignFoundation
-
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .dfThemePreset(.slate)
-        }
+struct ExplicitThemeExample: View {
+    var body: some View {
+        Text("Hello").dfTheme(.slateLight)
     }
 }
+```
 
-struct ContentView: View {
-    @State private var count = 0
+To change a single token, copy a theme, mutate it, and apply it:
+
+```swift
+struct TokenTweakExample: View {
+    var body: some View {
+        var theme = DFTheme.slateLight
+        theme.colors.primary = .teal
+        theme.components.button = DFButtonTokens(cornerRadius: 4)
+        return Text("Hello").dfTheme(theme)
+    }
+}
+```
+
+`DFTheme` has eight token namespaces: `colors`, `typography`, `spacing`, `radius`, `shadows`, `animation`, `components` and `materials`. See [[Theming]].
+
+---
+
+## A first screen
+
+```swift
+struct SignInView: View {
+    @State private var email = ""
+    @State private var password = ""
 
     var body: some View {
         DFCard {
-            VStack(alignment: .leading, spacing: 16) {
-                DFText("Hello, DesignFoundation", style: .headline)
-                DFText("Tap the button to increment the counter.", style: .body)
-
-                DFText("Count: \(count)", style: .title)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                DFButton("Increment") {
-                    count += 1
+            VStack(alignment: .leading, spacing: 12) {
+                DFText("Sign in", scale: .headline)
+                DFTextField("Email", text: $email, placeholder: "you@example.com")
+                DFSecureField("Password", text: $password)
+                DFButton("Sign in") {
+                    DFToastQueue.shared.show(text: "Welcome back", severity: .success)
                 }
+                DFButton("Cancel", style: .outlined) { }
             }
         }
         .padding()
+        .dfToast()
     }
 }
 ```
 
+`DFCard`, `DFText(_:scale:)`, `DFTextField`, `DFSecureField` and `DFButton` are covered in [[Layout]], [[Text-and-Typography]], [[Text-Fields-and-Inputs]] and [[Buttons]]. Toasts are shown through `DFToastQueue.shared` and rendered by `.dfToast()`, which you normally apply once near the root ([[Alerts-and-Toasts]]).
+
 ---
 
-## Accessing Theme Tokens in Custom Views
+## Reading tokens in your own views
 
 ```swift
-import SwiftUI
-import DesignFoundation
-
-struct StatusDot: View {
-    enum Status { case active, idle, error }
-
-    let status: Status
-
+struct Banner: View {
     @Environment(\.dfTheme) private var theme
 
     var body: some View {
-        Circle()
-            .fill(dotColor)
-            .frame(width: 10, height: 10)
-    }
-
-    private var dotColor: Color {
-        switch status {
-        case .active: return theme.colors.success
-        case .idle:   return theme.colors.textSecondary
-        case .error:  return theme.colors.destructive
-        }
+        Text("Tokens in custom views")
+            .foregroundStyle(theme.colors.textPrimary)
+            .padding(theme.spacing.md)
+            .background(theme.colors.surface, in: RoundedRectangle(cornerRadius: theme.radius.md))
     }
 }
 ```
 
-### Token namespaces quick reference
-
-**`theme.colors`** — primary, secondary, accent, background, surface, surfaceElevated, textPrimary, textSecondary, textDisabled, border, interactiveFill, interactiveHover, interactivePressed, interactiveDisabled, destructive, success, warning, info
-
-**`theme.spacing`** — xs (4 pt), sm (8 pt), md (12 pt), lg (16 pt), xl (24 pt), xxl (32 pt)
-
-**`theme.radius`** — none (0), sm (4 pt), md (8 pt), lg (12 pt), full (9999 pt)
-
-**`theme.typography`** — display, title, headline, body, label, caption — each a `DFTextStyle` with `.font`, `.lineSpacing`, `.tracking`
-
-**`theme.shadows`** — none, sm, md, lg — each a `DFShadow` with `.color`, `.radius`, `.x`, `.y`
-
-**`theme.animation`** — fast (0.15s easeInOut), default (0.25s easeInOut), slow (0.40s easeInOut)
+`theme.spacing` has `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24 and `xxl` 32; `theme.radius` has `sm`, `md`, `lg`, `full`. The complete list of tokens and defaults is in [[Theming]].
 
 ---
 
-## Dark Mode
-
-When you apply `.dfThemePreset(_:)`, the modifier reads `@Environment(\.colorScheme)` internally and selects the correct light or dark variant. When the user toggles appearance, SwiftUI invalidates views and the modifier re-runs, injecting the updated theme. All components and custom views reading `@Environment(\.dfTheme)` update automatically.
+## Previewing light and dark
 
 ```swift
 #Preview("Light") {
-    ContentView().dfTheme(.slateLight)
+    Text("Hello").dfThemePreset(.aurora)
 }
 
 #Preview("Dark") {
-    ContentView().dfTheme(.slateDark)
+    Text("Hello")
+        .dfThemePreset(.aurora)
+        .preferredColorScheme(.dark)
 }
 ```
 
+`.preferredColorScheme` is applied after `.dfThemePreset`, because the preset reads the color scheme from the environment it is placed in.
+
 ---
 
-## Next Steps
+## Adding DesignFoundation Pro
 
-- [[Theming]] — complete `DFTheme` API and token reference
-- [[Buttons]] — `DFButton` styles, roles, loading states
-- [[Text-Fields-and-Inputs]] — `DFTextField`, `DFSecureField`, all controls
-- [[Forms-and-Validation]] — `DFFormState`, `DFFieldValidator`, `DFValidatedTextField`
-- [[Layout]] — `DFCard` and all its styles
-- [[Lists-Tables-and-Data]] — `DFList`, `DFListRow`, `DFTable`, `DFDataTable`, `DFDataGrid`, `DFProgressBar`, `DFSkeleton`
-- [[Navigation]] — `DFSidebar`, `DFTabBar`, `DFNavigationBar`
-- [[Overlays-and-Feedback]] — `DFModal`, `DFSheet`, `DFPopover`, `DFTooltip`, `DFAlert`, `DFToast`
-- [[Primitives]] — `DFBadge`, `DFAvatar`, `DFIcon`, `DFText`, `DFDivider`
-- [[Cross-Platform]] — `DFPlatformContext`, `DFPlatformVariant`, cross-platform guards
-- [[Changelog]] — version history and migration notes
+DesignFoundationPro (blocks, screens, navigation shells and a rich popup and toast suite) is a separate, private, commercial package. DesignFoundation itself stays free (MIT). Pro requires a license: your GitHub account or organization is granted access to the repository, and SwiftPM can only resolve the package from an account with that access. See the [Pro page](https://nerdsnipe-inc.github.io/design-foundation/pro/) for licensing.
+
+Pro 2.3.0 requires DesignFoundation 1.7.1 or later, which it pulls in as a dependency. Add it (the package identity is `DesignFoundationPro`):
+
+```swift
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "MyApp",
+    platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v2)],
+    dependencies: [
+        .package(url: "https://github.com/NerdSnipe-Inc/DesignFoundationPro", from: "2.3.0"),
+    ],
+    targets: [
+        .target(
+            name: "MyApp",
+            dependencies: [
+                .product(name: "DesignFoundationPro", package: "DesignFoundationPro"),
+            ]
+        ),
+    ]
+)
+```
+
+`import DesignFoundationPro` re-exports DesignFoundation, so one import gives you both. Pro ships 30 blocks (plus 2 AI Chat components), 55 screens across 12 verticals, 18 navigation shells and 12 composition roots:
+
+```swift
+import SwiftUI
+import DesignFoundationPro
+
+struct ProQuickStart: View {
+    var body: some View {
+        DFCRMRootView()
+    }
+}
+```
+
+Pro's popup layer is described in [[Advanced-Popups]].
+
+---
+
+## Next steps
+
+- [[Theming]] and [[Theme-Presets]]: tokens, presets, custom themes
+- [[Style-System]]: styling and restyling components
+- [[Buttons]], [[Controls]], [[Forms-and-Validation]], [[Navigation]], [[Popups]]: component pages
