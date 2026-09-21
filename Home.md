@@ -173,7 +173,7 @@ See [[Theming]] for every token and [[Theme-Presets]] for the five presets.
 
 ## Style System Summary
 
-33 components have a style protocol, with 97 built-in styles, and each style is applied with a `.df<Component>Style(_:)` modifier that propagates through the environment. Set a style on a container and every eligible descendant inherits it.
+There are 33 style protocols with 97 built-in styles between them, and each style is applied with a `.df<Component>Style(_:)` modifier that propagates through the environment. Set a style on a container and every eligible descendant inherits it.
 
 ```swift
 struct StyledSection: View {
