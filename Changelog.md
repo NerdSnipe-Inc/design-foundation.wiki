@@ -23,6 +23,103 @@ This release adds a themed popup engine and lets toasts appear anywhere on scree
 
 ---
 
+## [1.5.0]
+
+This release adds an opt-in lint layer for enforcing token usage in consuming apps and fixes a batch of sidebar, card, badge, and table rendering issues.
+
+### Added
+- **`Tooling/swiftlint-design-foundation-tokens.yml`** — a drop-in SwiftLint `custom_rules` block for consuming apps. The compiler can't reject a raw `Color(...)`, `.font(.system(...))`, or hardcoded corner-radius literal in your own views, so this ships as an opt-in lint layer: it flags raw `Color(red:/hue:/white:/hex:)`, named `Color` literals (`.red`, `.gray`, etc.), raw `.font(.system(...))` / `Font.system(...)`, and hardcoded `cornerRadius:` values, all as warnings. The rules are regex-based, so silence legitimate raw values per line rather than disabling a rule project-wide.
+
+### Fixed
+- **`DFElevatedCardStyle`** — a fill and shadow alone read as flat on themes where `surface` and `background` are nearly identical (e.g. `.workspace` on macOS). Added a hairline border and raised the shadow from `theme.shadows.sm` to `theme.shadows.md`.
+- **`DFFilledBadgeStyle`** — the `.dot` variant and its capsule background hardcoded `theme.colors.destructive`, so every dot badge rendered red regardless of theme. Both now use `theme.colors.primary`.
+- **`DFSidebar`** — now applies `.navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)`, so a sidebar in a `NavigationSplitView` column no longer falls back to the system's narrow default width. It remains user-resizable.
+- **`DFSidebarStyle`** (`.standard`, `.plain`, `.glass`) — item labels are limited to one line and truncate instead of wrapping and distorting row height.
+- **`DFDataTable`** — static-column tables on macOS (6 columns or fewer) showed two stacked header rows because the native `Table` header was drawn alongside the custom one. The native header is now hidden.
+
+### Changed
+- **Documentation** — the docs site now covers the primitives added in 1.3.0 and 1.4.0 and lists the Garnet preset on the theme presets page. The AI agent context files (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/design-foundation.mdc`) gained a section on the token lint rules.
+
+---
+
+## [1.4.0]
+
+This release adds a family of content and article primitives, a bottom container, a radio picker, and an image gallery.
+
+### Added
+- **`DFArticleRow`, `DFAuthorView`, `DFRelativeTimeTag`, `DFInlineTagView`, `DFMetadataRow`** — content-row primitives for feeds, news, and docs lists: title, author, relative time, and tags, composable standalone or together. `DFRelativeTimeTag` formats via `RelativeDateTimeFormatter`; `DFInlineTagView` is a decorative pill distinct from `DFChip` (no selection or dismiss state).
+- **`DFBottomContainer` / `.dfBottomBar { }`** — pins content such as a checkout total or a "Continue" button to the bottom of a view on a themed surface.
+- **`DFRadioPickerView`** — single-select inline list of labeled radio rows, distinct from `DFPicker`'s menu/wheel presentation.
+- **`DFImageGallery` / `.dfImageGallery(isPresented:images:)`** — full-screen swipeable image viewer with a page indicator.
+- **`DFComponentTokens`** — two new per-component override structs: `DFArticleRowTokens` and `DFBottomContainerTokens`.
+- **Screenshot catalog** — `Content/index.md` and `scripts/generate_screenshot_catalog.py` produce framed screenshots (117 in `Content/Frames`) of the playground screens and galleries. Regenerate with `python3 scripts/generate_screenshot_catalog.py`.
+
+---
+
+## [1.3.3]
+
+### Fixed
+- Optimized the repository's logo image (~405 KB to ~186 KB). No public API changes.
+
+---
+
+## [1.3.2]
+
+### Fixed
+- **Package failed to resolve on a fresh checkout** — the `DocSnippetCheck` target pointed at `scripts/DocSnippetCheck/Generated`, a directory that was never committed, which broke `swift package resolve` and `swift build` on case-sensitive file systems. All references (`Package.swift`, `.gitignore`, `scripts/check_doc_snippets.py`, the doc-snippets workflow) now use the lowercase `scripts/` directory, and a tracked `Placeholder.swift` keeps it non-empty. No public API changes.
+
+---
+
+## [1.3.1]
+
+### Added
+- **`DFBrandedButtonStyle`** — `DFButton`'s internal `ButtonStyle` bridge is now public, so any native `Button` can be branded with `.buttonStyle(.df(_:role:))` while keeping its real content (icons via `Label`, custom layouts).
+
+### Fixed
+- **`DFCard` blocking scroll** — `DFCard` attached `.onTapGesture` and a zero-distance `DragGesture` even when no `action` was provided, which could win against a parent `ScrollView`'s drag recognizer and block scrolling. Both gestures are now attached only when `action != nil`.
+
+---
+
+## [1.3.0]
+
+This release adds a large set of content and commerce primitives, wires material tokens into the theme, and expands per-component token overrides.
+
+### Added
+- **`DFCalendarView`** — themed month-grid calendar with a `selection: Binding<Date>`, optional external `displayedMonth`, `minimumDate` / `maximumDate` bounds, and a `dayContent` slot for event dots and badges. Respects the environment calendar and locale, with no hardcoded first weekday.
+- **`DFEmptyState`** — icon, title, optional message, and optional action button. New optional `secondaryActionTitle` / `onSecondaryAction` parameters render a second, ghost-styled button for two-choice screens such as "Allow" / "Not Now".
+- **`DFCommandPalette`** — Cmd-K-style overlay via `.dfCommandPalette(isPresented:items:placeholder:onSelect:)` with case-insensitive filtering on title and subtitle, and macOS keyboard navigation (up/down to highlight, Return to select, Escape to dismiss).
+- **`DFChip`** — themed chip with `.label`, `.labelWithIcon`, `.dismissible(onDismiss:)`, and `.selectable` variants (selection state is the separate `isSelected:` parameter), and `.filled` (default), `.tinted`, and `.outlined` styles.
+- **`DFRatingView`** — `.stars` (default, half-star support) and `.numeric` styles, in `.readOnly` and `.interactive(onChange:)` modes; the interactive mode exposes a VoiceOver adjustable action.
+- **`DFPriceView` / `DFPriceSummaryView`** — currency-formatted price display with an optional strikethrough `compareAtAmount`, and a line-item order summary built from `DFPriceLineItem`s with a `.total` emphasis row.
+- **`DFEntityRow` / `DFEntityCard`** — "media + title/subtitle + trailing" summary row and its grid/card sibling, distinct from `DFListRow`.
+- **`DFGrid` / `DFCarousel`** — themed `LazyVGrid` wrapper (`.fixed(Int)` or `.adaptive(minWidth:)` columns) and horizontal-scroll wrapper.
+- **`DFQuantityStepper`** — themed quantity stepper with `.bordered` (default) and `.compact` styles, VoiceOver-adjustable.
+- **`DFBanner`** — full-width, persistent, inline banner reusing `DFToastSeverity`, with an optional action button and optional user dismissal. It is placed directly in the view hierarchy and is not built on `DFToastQueue`.
+- **`DFMaterialTokens` wired into the theme** — `DFTheme.materials` is now a real property, and all 16 `.glass` styles read `surfaceMaterial` / `elevatedMaterial` from it. Setting `theme.materials.preferLiquidGlass = false` makes every `.glass` style fall back to its non-glass appearance. `DFMaterialTokens` no longer carries an `@available` gate; only the individual `.glass` styles remain iOS/macOS 26+.
+- **`DFComponentTokens`** — seven new per-component override structs: `DFDividerTokens`, `DFProgressBarTokens`, `DFSkeletonTokens`, `DFToggleTokens`, `DFDatePickerTokens`, `DFSidebarTokens`, `DFTabBarTokens`. Slider, Picker, and NavigationBar have none, as they are thin native-control wrappers.
+
+### Fixed
+- **Swift 6 strict-concurrency build failure** — `DFProgressBarStyle`, `DFSecureFieldStyle`, `DFSliderStyle`, `DFToggleStyle`, `DFSidebarStyle`, and `DFDatePickerStyle` failed a clean `swift build` on newer toolchains. Each protocol's view-building requirement is now `@MainActor`.
+
+### Changed
+- **AI agent context files** — `CLAUDE.md`, `AGENTS.md`, and `.cursor/rules/design-foundation.mdc` gained reference sections for the new components.
+
+---
+
+## [1.2.0]
+
+This release adds a fifth theme preset, a `style:` convenience on `DFButton`, and a CI gate that compiles the documentation's code samples.
+
+### Added
+- **`DFButton` `style:` init parameter** — `DFButton("Open", style: .outlined) { }` as an alternative to the `.dfButtonStyle()` modifier. Purely additive.
+- **`.garnet` theme preset** — a bold, saturated red preset: `DFThemePreset.garnet`, `DFTheme.garnetLight`, `DFTheme.garnetDark`.
+- **Doc-snippet CI gate** — every `swift` code sample in `CLAUDE.md`, `AGENTS.md`, and the Cursor rule is compiled against the package on every PR (`scripts/check_doc_snippets.py`, `.github/workflows/doc-snippets.yml`), so a sample that no longer matches the API fails CI.
+
+### Changed
+- **AI agent context files and docs site** — the component reference in `CLAUDE.md`, `AGENTS.md`, and the Cursor rule was checked against the source and corrected to match the real API.
+
+---
+
 ## [1.1.2]
 
 This patch rounds out the text input story with a proper multiline field, fills a gap in the type scale, and ships a handful of navigation and accessibility improvements that had been accumulating.
